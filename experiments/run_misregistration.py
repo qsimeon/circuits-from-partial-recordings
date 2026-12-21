@@ -93,9 +93,6 @@ def make_misregistration_hook(frac, rng, literal=False):
 
 def run_sweep(seed=42, num_networks=10, num_sessions=50, literal=False,
               output_dir=Path("experiments/results")):
-    reps_dir = output_dir / "reps"
-    reps_dir.mkdir(parents=True, exist_ok=True)
-
     results = []
     for cfg_idx, frac in enumerate(MISREG_FRACTIONS):
         print(f"\n  misreg_fraction={frac:.2f}")
@@ -116,11 +113,6 @@ def run_sweep(seed=42, num_networks=10, num_sessions=50, literal=False,
             print(f"    rep {rep+1}/{num_networks}: est={distances['estimate_distance']:.4f} "
                   f"grn={distances['optimized_distance']:.4f}")
 
-            config = {**BASE_CONFIG, "misreg_fraction": frac}
-            with open(reps_dir / f"E9_cfg{cfg_idx:03d}_rep{rep:03d}.json", "w") as f:
-                json.dump({"config": config, "rep": rep, "seed": seed,
-                           "distances": distances}, f, indent=2)
-
         distance_df = pd.DataFrame(all_distances)
         distance_df.index.name = "repetition"
 
@@ -140,6 +132,7 @@ def run_sweep(seed=42, num_networks=10, num_sessions=50, literal=False,
             "confidence_intervals": CIs,
         })
 
+    output_dir.mkdir(parents=True, exist_ok=True)
     out = output_dir / "E9_misregistration.json"
     with open(out, "w") as f:
         json.dump([{"config": r["config"], "distances": r["distances"].to_dict(),
@@ -155,54 +148,58 @@ def run_sweep(seed=42, num_networks=10, num_sessions=50, literal=False,
 
 def make_figure(results_path=Path("experiments/results/E9_misregistration.json"),
                 output_path=Path("paper/figures/fig10_misreg.pdf")):
+    import os
+    os.environ.setdefault("SOURCE_DATE_EPOCH", "0")  # fixed PDF timestamp
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    plt.rcParams.update({
-        "font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 7, "ytick.labelsize": 7,
-        "font.family": "sans-serif", "mathtext.fontset": "stix",
-        "pdf.fonttype": 42, "axes.spines.top": False, "axes.spines.right": False,
-        "lines.linewidth": 1.2,
-    })
+    with plt.rc_context():
+        plt.rcdefaults()  # same figure whether run alone or after other figures
+        plt.rcParams.update({
+            "font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 7, "ytick.labelsize": 7,
+            "font.family": "sans-serif", "mathtext.fontset": "stix",
+            "pdf.fonttype": 42, "axes.spines.top": False, "axes.spines.right": False,
+            "lines.linewidth": 1.2,
+        })
 
-    entries = json.load(open(results_path))
-    fracs = np.array([e["config"]["misreg_fraction"] for e in entries])
+        entries = json.load(open(results_path))
+        fracs = np.array([e["config"]["misreg_fraction"] for e in entries])
 
-    def series(key):
-        med = np.array([pd.DataFrame(e["distances"])[key].median() for e in entries])
-        lo = np.array([e["confidence_intervals"][key]["low"] for e in entries])
-        hi = np.array([e["confidence_intervals"][key]["high"] for e in entries])
-        return med, lo, hi
+        def series(key):
+            med = np.array([pd.DataFrame(e["distances"])[key].median() for e in entries])
+            lo = np.array([e["confidence_intervals"][key]["low"] for e in entries])
+            hi = np.array([e["confidence_intervals"][key]["high"] for e in entries])
+            return med, lo, hi
 
-    spec_ref = float(pd.DataFrame(entries[0]["distances"])["spectral_distance"].median())
+        spec_ref = float(pd.DataFrame(entries[0]["distances"])["spectral_distance"].median())
 
-    fig, ax = plt.subplots(figsize=(5.5, 2.6))
-    for key, label, color, marker in [
-        ("estimate_distance", "Pooled", "#4477AA", "o"),
-        ("optimized_distance", "Refined", "#228833", "s"),
-    ]:
-        med, lo, hi = series(key)
-        ax.fill_between(fracs, lo, hi, color=color, alpha=0.20, linewidth=0)
-        ax.plot(fracs, med, color=color, marker=marker, markersize=3.5, label=label)
+        fig, ax = plt.subplots(figsize=(5.5, 2.6))
+        for key, label, color, marker in [
+            ("estimate_distance", "Pooled", "#4477AA", "o"),
+            ("optimized_distance", "Refined", "#228833", "s"),
+        ]:
+            med, lo, hi = series(key)
+            ax.fill_between(fracs, lo, hi, color=color, alpha=0.20, linewidth=0)
+            ax.plot(fracs, med, color=color, marker=marker, markersize=3.5, label=label)
 
-    ax.axhline(spec_ref, color="0.45", linestyle=":", linewidth=1.0)
-    ax.annotate(f"Spec ({spec_ref:.3f})", xy=(0.01, spec_ref), xytext=(0, 2),
-                textcoords="offset points", fontsize=6, color="0.35", va="bottom")
+        ax.axhline(spec_ref, color="0.45", linestyle=":", linewidth=1.0)
+        ax.annotate(f"Spec ({spec_ref:.3f})", xy=(0.01, spec_ref), xytext=(0, 2),
+                    textcoords="offset points", fontsize=6, color="0.35", va="bottom")
 
-    ax.set_xlabel("Expected fraction of recorded neurons relabeled per session")
-    ax.set_ylabel(r"Recovery error $\|W-\hat{W}\|_F/N$", fontsize=9)
-    ax.set_xticks(fracs)
-    ax.set_xticklabels([f"{f:.2f}" for f in fracs])
-    ax.grid(alpha=0.15)
-    ax.legend(frameon=False, loc="lower right", fontsize=8)
-    fig.subplots_adjust(left=0.12, right=0.985, bottom=0.21, top=0.98)
+        ax.set_xlabel("Expected fraction of recorded neurons relabeled per session")
+        ax.set_ylabel(r"Recovery error $\|W-\hat{W}\|_F/N$", fontsize=9)
+        ax.set_xticks(fracs)
+        ax.set_xticklabels([f"{f:.2f}" for f in fracs])
+        ax.grid(alpha=0.15)
+        ax.legend(frameon=False, loc="lower right", fontsize=8)
+        fig.subplots_adjust(left=0.12, right=0.985, bottom=0.21, top=0.98)
 
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, bbox_inches=fig.bbox_inches, pad_inches=0)
-    plt.close(fig)
-    print(f"Figure saved to {output_path}")
+        output_path = Path(output_path)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(output_path, bbox_inches=fig.bbox_inches, pad_inches=0)
+        plt.close(fig)
+        print(f"Figure saved to {output_path}")
 
 
 # ============================================================================
