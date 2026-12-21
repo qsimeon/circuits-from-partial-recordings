@@ -8,7 +8,7 @@ Stack the recorded time steps as columns. `X` holds the states x_t, `Φ` the tra
 φ(x_t), `Y` the next states x_{t+1} and `B` the inputs b_{t+1} that arrive with them. If every
 neuron is observed and the simulator's update `x_{t+1} = W φ(x_t) + b_{t+1}` holds at every step,
 then `(Y − B) Xᵀ = W (Φ Xᵀ)`, and the oracle `((Y − B) Xᵀ)(Φ Xᵀ)⁻¹` returns `W` exactly.
-Pairing `x_{t+1}` with `b_t` instead, as the earlier code did, breaks the first equation.
+Pairing `x_{t+1}` with `b_t` instead breaks the first equation.
 -/
 
 open Matrix

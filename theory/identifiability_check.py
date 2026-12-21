@@ -1,7 +1,7 @@
-"""Theory check (not a paper experiment): is the v1/May identifiability theorem's
-'only if' direction true for the linear model x_{t+1} = W x_t + e_t, e ~ N(0, Q)?
+"""Theory check (not a paper experiment): is full pair coverage necessary for the linear model x_{t+1} = W x_t + e_t, e ~ N(0, Q)?
 
-Claim under test: W is recoverable only if every pair (i, j) is co-observed in some session.
+Claim under test: W is recoverable only if every pair (i, j) is recorded together in some session.
+The identifiability-examples appendix of the paper reports the cases: with diagonal noise it is not necessary.
 
 Method: the observable statistics are the entries Sigma_k[i, j] = E[x_{t+k,i} x_{t,j}] for
 pairs (i, j) recorded together in some session, at lags k = 0..L. Stationarity gives

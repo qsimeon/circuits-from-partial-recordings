@@ -4,7 +4,7 @@ The simulator writes x_t = W phi(x_{t-1}) + b_t (row t of activity_data is x_t,
 row t of total_input_matrix is b_t). So x_{t+1} = W phi(x_t) + b_{t+1}, and the
 oracle must subtract Cov(b_{t+1}, x_t). With every neuron observed in every
 session the relation holds exactly row by row, so the oracle must return W to
-rounding error. The earlier code subtracted Cov(b_t, x_t) and missed by about 0.1.
+rounding error. Subtracting Cov(b_t, x_t) instead misses by about 0.1.
 """
 import numpy as np
 import torch
