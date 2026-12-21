@@ -1,7 +1,6 @@
 """
 Core functions for sparse matrix recovery experiments.
 
-Extracted from qsimeon_SparseMatrixRecovery.ipynb.
 Contains: activation functions, network generation, dynamics simulation,
 weight estimation, and optimization.
 
