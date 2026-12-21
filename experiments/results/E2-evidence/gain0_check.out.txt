@@ -1,0 +1,2 @@
+gain 0.0: max input difference across sessions 0.000e+00, last 200 steps 0.000e+00, CPG-input rank 5, CPG std 1.121
+gain 0.1: max input difference across sessions 8.330e-01, last 200 steps 6.588e-01, CPG-input rank 5, CPG std 1.123

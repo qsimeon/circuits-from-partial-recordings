@@ -1,0 +1,35 @@
+prime modulus 268435399
+
+1. Lemma 1: kernel-system deficiency equals the Jacobian deficiency (every pattern within the count)
+   N=3: 2/2 agree
+   N=4: 6/6 agree
+   N=5: 19/19 agree
+   N=6: 77/77 agree
+   N=7: 373/373 agree
+
+2. Lemma 2: the small-weight limit never reports less than the exact deficiency (same patterns)
+   N=3: 2 patterns, limit below exact 0, limit certifies identification in 1
+   N=4: 6 patterns, limit below exact 0, limit certifies identification in 6
+   N=5: 19 patterns, limit below exact 0, limit certifies identification in 18
+   N=6: 77 patterns, limit below exact 0, limit certifies identification in 73
+   N=7: 373 patterns, limit below exact 0, limit certifies identification in 369
+
+3. Theorems 6 and 7 against the exact rank
+   N=8: peelable random patterns 25, not identified 0; one neuron carrying 1, 2, 4 or 7 missing pairs: identified in 4 of 4
+   N=10: peelable random patterns 25, not identified 0; one neuron carrying 1, 2, 5 or 9 missing pairs: identified in 4 of 4
+   N=12: peelable random patterns 25, not identified 0; one neuron carrying 1, 2, 6 or 11 missing pairs: identified in 4 of 4
+   N=15: peelable random patterns 25, not identified 0; one neuron carrying 1, 2, 7 or 14 missing pairs: identified in 4 of 4
+   N=18: peelable random patterns 25, not identified 0; one neuron carrying 1, 2, 9 or 17 missing pairs: identified in 4 of 4
+
+4. Reach of each certificate
+   N=3: patterns 2, peeling 1, small-weight limit 1
+   N=4: patterns 6, peeling 1, small-weight limit 6
+   N=5: patterns 19, peeling 5, small-weight limit 18
+   N=6: patterns 77, peeling 9, small-weight limit 73
+   N=7: patterns 373, peeling 42, small-weight limit 369
+   N=15, 5 uniform random missing pairs, 40 patterns: peeling 40, small-weight limit 40
+   N=15, 10 uniform random missing pairs, 40 patterns: peeling 40, small-weight limit 40
+   N=15, 15 uniform random missing pairs, 40 patterns: peeling 34, small-weight limit 40
+   N=15, 20 uniform random missing pairs, 40 patterns: peeling 18, small-weight limit 40
+   N=15, 30 uniform random missing pairs, 40 patterns: peeling 1, small-weight limit 40
+   N=15, 40 uniform random missing pairs, 40 patterns: peeling 0, small-weight limit 40

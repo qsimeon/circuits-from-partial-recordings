@@ -1,0 +1,11 @@
+rho(W) = 0.519860970209777
+true (s, u, v) = (0.03698622320825879, 0.3682212183346685, 0.3439027658990159)
+equations vanish at truth: True
+Groebner basis size: 4 ; zero-dimensional ideal: True
+  basis element: total degree 1 ; leading monomial (1, 0, 0, 0) ; variables ['z']
+  basis element: total degree 1 ; leading monomial (0, 1, 0, 0) ; variables ['u']
+  basis element: total degree 1 ; leading monomial (0, 0, 1, 0) ; variables ['v']
+  basis element: total degree 1 ; leading monomial (0, 0, 0, 1) ; variables ['s']
+number of complex solutions: 1
+  real solution s=0.036986 u=0.368221 v=0.343903  Sigma0 PD=True  diag Q>0=True  rho(W)=0.5199  truth=True
+admissible real solutions: 1 ; all equal truth: True

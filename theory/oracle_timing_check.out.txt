@@ -1,0 +1,19 @@
+
+A. every neuron observed: N=15 K=5 T=1000 measured=15 stim=5 cpg=5 stim_gain=1.0
+   rep  approx    oracle(code)  oracle(time-aligned)  oracle(no input term)
+   0    0.070697  0.108089      6.524e-16           0.044673
+   (my code-oracle equals core.estimate_connectivity_weights oracle_W: False ; approx_W: True )
+   1    0.082488  0.133056      2.445e-15           0.088663
+   2    0.080914  0.160046      9.712e-16           0.042808
+
+B. paper default, 66% measured: N=15 K=50 T=1000 measured=10 stim=5 cpg=5 stim_gain=1.0
+   rep  approx    oracle(code)  oracle(time-aligned)  oracle(no input term)
+   0    0.068901  0.104208      2.240e-02           0.042573
+   1    0.086402  0.132811      3.391e-02           0.095219
+   2    0.070264  0.108453      2.515e-02           0.037896
+
+C. paper default, stim gain 0.1: N=15 K=50 T=1000 measured=10 stim=5 cpg=5 stim_gain=0.1
+   rep  approx    oracle(code)  oracle(time-aligned)  oracle(no input term)
+   0    0.144663  0.244369      3.567e-02           0.411160
+   1    0.143831  0.500253      6.207e-02           0.368575
+   2    0.116979  0.292096      7.087e-02           0.170967

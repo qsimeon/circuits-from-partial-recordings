@@ -1,0 +1,3 @@
+missing 15 bound 0
+deficiency 0
+limit nullity 2

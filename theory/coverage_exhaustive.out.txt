@@ -1,0 +1,14 @@
+N=2 self-connections free: 2 patterns, deficiency equals the bound in 2
+N=3 paper model: 4 patterns, deficiency equals the bound in 4
+N=3 self-connections free: 4 patterns, deficiency equals the bound in 4
+N=4 paper model: 11 patterns, deficiency equals the bound in 11
+N=4 self-connections free: 11 patterns, deficiency equals the bound in 11
+N=5 paper model: 34 patterns, deficiency equals the bound in 34
+N=5 self-connections free: 34 patterns, deficiency equals the bound in 34
+N=6 paper model: 156 patterns, deficiency equals the bound in 156
+N=6 self-connections free: 156 patterns, deficiency equals the bound in 156
+N=7 paper model: 1044 patterns, deficiency equals the bound in 1044
+N=7 self-connections free: 1044 patterns, deficiency equals the bound in 1044
+N=8 paper model: 12346 patterns, deficiency equals the bound in 12346
+N=8 self-connections free: 12346 patterns, deficiency equals the bound in 12346
+done (90 s)

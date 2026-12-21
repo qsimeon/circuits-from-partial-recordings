@@ -1,0 +1,14 @@
+case | N | missing pairs | lags | Q | params | observed | Jacobian rank (5 random points) | locally identifiable
+A  full coverage | 5 | 0 | 0-1 | diag | 30 | 40 | [30, 30, 30, 30, 30] | True | smallest/largest singular value 2.4e-02
+B  pair (0,1) never together (zero-based) | 5 | 1 | 0-1 | diag | 30 | 37 | [30, 30, 30, 30, 30] | True | smallest/largest singular value 9.8e-03
+C  B with Q unknown, lags 0-1 | 5 | 1 | 0-1 | full | 40 | 37 | [37, 37, 37, 37, 37] | False | smallest/largest singular value 1.9e-02
+C2 B with Q unknown, lags 0-2 | 5 | 1 | 0-2 | full | 40 | 60 | [40, 40, 40, 40, 40] | True | smallest/largest singular value 2.2e-03
+D  two sessions overlapping in one neuron | 5 | 4 | 0-3 | diag | 30 | 62 | [30, 30, 30, 30, 30] | True | smallest/largest singular value 4.7e-03
+E  no pair ever together (N=2) | 2 | 1 | 0-4 | diag | 6 | 10 | [5, 5, 5, 5, 5] | False | smallest/largest singular value 6.2e-13
+F  no pair ever together (N=4) | 4 | 6 | 0-8 | diag | 20 | 36 | [20, 20, 20, 20, 20] | True | smallest/largest singular value 3.1e-06
+
+Global check with W >= 0 (fit observed entries from random starts):
+B  pair (0,1) never together (zero-based): no start reached an exact fit (relative residual < 1e-9) in 40 starts
+E  no pair ever together (N=2): exact fits 39/40; max |W_fit - W_true| over exact fits: min 4.13e-03, max 3.43e-01; fits that differ from the truth (>1e-4): 39
+D  overlap in one neuron: no start reached an exact fit (relative residual < 1e-9) in 40 starts
+F  no pair ever together (N=4): exact fits 16/40; max |W_fit - W_true| over exact fits: min 2.56e-08, max 6.43e-08; fits that differ from the truth (>1e-4): 0

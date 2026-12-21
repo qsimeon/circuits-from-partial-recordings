@@ -1,0 +1,56 @@
+Q9 E3 refined medians by measured count and stimulation gain
+m= 5/15 gain= 0.0: 1.514198998997
+m= 5/15 gain= 0.1: 0.257592873472
+m= 5/15 gain=0.25: 0.132770468060
+m= 5/15 gain= 0.5: 0.116998040297
+m= 5/15 gain= 1.0: 0.104632444536
+m= 5/15 gain= 2.0: 0.117020934360
+m=10/15 gain= 0.0: 1.560848718835
+m=10/15 gain= 0.1: 0.118213894279
+m=10/15 gain=0.25: 0.083971824777
+m=10/15 gain= 0.5: 0.076013564675
+m=10/15 gain= 1.0: 0.083183961745
+m=10/15 gain= 2.0: 0.107646841783
+m=15/15 gain= 0.0: 1.560970037510
+m=15/15 gain= 0.1: 0.112049509185
+m=15/15 gain=0.25: 0.083125594501
+m=15/15 gain= 0.5: 0.073830495498
+m=15/15 gain= 1.0: 0.083091617666
+m=15/15 gain= 2.0: 0.108635820129
+Q9 E4 refined medians by measured count
+m= 5/15 fraction=0.333333: 0.104632444536
+m= 8/15 fraction=0.533333: 0.081793668026
+m=10/15 fraction=0.666667: 0.083183961745
+m=12/15 fraction=0.800000: 0.082911212017
+m=15/15 fraction=1.000000: 0.083091617666
+Q6 E5 refined medians and condition numbers
+phi=tanh    : error=0.083183961745
+phi=relu    : error=0.168282703583
+phi=identity: error=0.173899644862
+phi=sigmoid : error=0.131579408751
+phi=tanh    : kappa=30.987264128981
+phi=relu    : kappa=73078.237712647446
+phi=identity: kappa=173905.145428538090
+phi=sigmoid : kappa=65.026158580122
+Q4 E7 tested stimulated fractions
+N=30, stimulated=0/30, error=0.829994189111
+N=30, stimulated=10/30, error=0.050651232106
+N=30, stimulated=20/30, error=0.051035352346
+Q8 fixed-count masks: N=300, m=200, q=0.443701226310, M=44850, delta=0.001
+K exact-log=31; conservative exp(-qK)=40
+Q8 Bernoulli p=2/3: q=0.444444444444, N^2 union bound, delta=0.001
+K exact-log=32; conservative exp(-qK)=42
+Q8 KT/N^2 at tested E1 durations
+N=15: T=100: 22.222222, T=350: 77.777778, T=1000: 222.222222
+N=159: T=100: 0.197777, T=350: 0.692219, T=1000: 1.977770
+N=300: T=100: 0.055556, T=350: 0.194444, T=1000: 0.555556
+Q8 N=159 T=100: KT/N^2=0.197777; median kappa=49849.512319
+Q8 N=159 T=350: KT/N^2=0.692219; median kappa=432.083885
+Q8 N=159 T=1000: KT/N^2=1.977770; median kappa=189.574971
+Q5 positive-edge counterexample (identity activation, Q=I)
+rho(W)=0.800000000000; min_eig(Q)=1.000
+W[1,2]=0.275535754569; P[1,2]=0.817295380552; lag1[1,2]=0.798349262934
+direct term=0.493201750210; sum of other terms=0.305147512725
+stationary covariance residual=4.44e-16
+Q6 uncentered versus centered moment check
+true W=0.500000; raw E[y*x]/E[x*x]=1.000000; centered Cov(y,x)/Var(x)=0.500000

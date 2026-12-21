@@ -1,0 +1,13 @@
+  Saved: paper/figures/fig1_problem_schematic.pdf
+  Saved: paper/figures/fig2_operating_regime.pdf
+  Saved: paper/figures/fig3_granger_compact.pdf
+  Error-weight OLS slope=0.416810252; mean(1-d_j)=0.258094348; Pearson r=0.906267015; off-diagonal weights; all simulated states
+  Saved: paper/figures/fig3_granger_refinement.pdf
+  Saved: paper/figures/fig4_robustness_oracle.pdf
+  Saved: paper/figures/fig7_oracle_comparison.pdf
+  Saved: paper/figures/fig9_dynamics.pdf (refined r=0.940838501, all entries)
+  all entries: model, input, pooling, projection, total = 0.080153480, 0.080842875, 0.018279299, 0.073760825, 0.087462127; input/model=1.008600943
+  off-diagonal: model, input, pooling, projection, total = 0.079962116, 0.043742361, 0.017853515, 0.019883297, 0.087462127; input/model=0.547038563
+  10-of-15 relative unprojected-error residual: 0.15976624
+Figure saved to paper/figures/fig10_misreg.pdf
+Saved: paper/figures/fig11_coverage.pdf

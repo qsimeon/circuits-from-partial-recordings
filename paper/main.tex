@@ -1,0 +1,789 @@
+\documentclass{article}
+
+% NeurIPS 2026 style in preprint mode: non-anonymous, no line numbers
+\usepackage[preprint]{neurips_2026}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\def\UrlBreaks{\do\/\do\_\do\-}
+\usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{placeins}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Cov}{\mathrm{Cov}}
+\newcommand{\diag}{\mathrm{diag}}
+
+\title{Which Partial Recordings Identify a Neural Circuit?\\
+Coverage Conditions and a Pooled-Covariance Estimator}
+
+\author{
+  Quilee Simeon \\
+  Massachusetts Institute of Technology \\
+  \texttt{qsimeon@mit.edu}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Imaging rarely captures a whole circuit at once. Field of view, sparse indicator expression and optical access limit each session to a subset of neurons, so the connectivity matrix $W$ must be inferred from many partial windows. We study the linear recurrent model $x_{t+1} = W x_t + \varepsilon_t$ with independent noise in each neuron, using the same-time and one-step covariances recorded across sessions. Pooling these covariances recovers $W$ whenever every pair of neurons is recorded together in some session. Full pair coverage is not necessary. A coverage pattern lists pairs never recorded together. We give two conditions that every pattern must meet for local identification at a generic circuit. Local identification rules out different circuits nearby with the same moments, and generic excludes exceptional parameter choices. First, at most $n(n+1)/6$ of the $n(n-1)/2$ pairs may be missing, which is 40 of 105 pairs for a 15-neuron circuit. Second, missing pairs that involve a small set of neurons must be correspondingly few. Exact computation over every coverage pattern on three to ten neurons shows that these conditions are also sufficient there. At ten neurons this covers 12{,}005{,}168 patterns. In the zero-diagonal model the two-neuron circuit is the one exception. For circuits of every size we prove three sufficient conditions for generic local identification, including that any $\lfloor n/3 \rfloor$ missing pairs are harmless. We conjecture that the two necessary conditions suffice in general. For the nonlinear model $x_{t+1} = W\phi(x_t) + b_{t+1}$ we state what the pooled estimator converges to. We also prove contraction for non-negative weights in a Perron-weighted norm, a measure of distance with positive weights chosen from $W$. The core algebraic steps are checked in Lean~4. Synthetic experiments on 15- to 300-neuron circuits measure the estimator, a lag-covariance screen, and the effect of stimulation, recording fraction, noise and mislabeled cells. These designs record nearly every pair together. In this synthetic setup an oracle, a reference estimator given the inputs and nonlinearity, is two to five times more accurate than the estimator.
+\end{abstract}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig1_problem_schematic.pdf}
+\caption{\textbf{Problem and pipeline.} \textbf{(Left)} A circuit of $N=15$ neurons with directed weights $W$. In each session a subset of neurons (green) is recorded and the rest (gray) are not. Red-bordered nodes carry intrinsic oscillatory drive from a central pattern generator (CPG). Triangles receive external stimulation (orange arrows). \textbf{(Right)} Each of $K$ sessions yields same-time and one-step covariances for the pairs it records. These are averaged entry by entry across sessions, $W$ is estimated by one pseudoinverse, structural priors are applied, and a refinement imposes a lag-covariance screen.}
+\label{fig:schematic}
+\end{figure}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================================
+
+Mapping how the neurons of a circuit influence one another from their activity is a long-standing goal of systems neuroscience. Small circuits such as the lobster stomatogastric ganglion \citep{marder2007understanding}, the 302 neurons of \textit{C.~elegans} \citep{white1986structure, cook2019whole}, larval zebrafish \citep{ahrens2013whole} and cortical organoids \citep{quadrato2017cell} are tractable model systems, yet recording every neuron of even these circuits at once remains difficult. A common compromise images a different subset in each session. The data then consist of many partial views of one circuit, and the question becomes whether those views together determine its connectivity.
+
+\citet{soudry2015shotgun} named this design shotgun sampling. Their estimator pools two covariances across sessions for every pair recorded together: how activity varies together at the same time, and how one neuron's activity relates to the other's one step later. It then solves for the connectivity matrix in closed form. \citet{turaga2013inferring} fit a linear dynamical model to several partial recordings of one circuit and estimated connections between neurons that were never recorded together. \citet{mishchenko2016consistent} proved that, for the linear model, an estimator is consistent when every pair of neurons is recorded together in some session and the sessions are sampled often enough, and posed the general question of which collections of partial recordings identify the circuit. For patterns that leave some pairs unrecorded, the work discussed here gives no general condition.
+
+For the linear model with independent noise per neuron, using covariances at the same time and one step apart (lags 0 and 1), this paper answers the question exactly up to ten neurons. It also gives two necessary and three sufficient conditions for every size. These coverage conditions are the main contribution. Separately, the paper studies the pooled estimator of \citet{soudry2015shotgun} with structural priors on synthetic nonlinear circuits. Those designs record nearly every pair together, so coverage is not the limiting factor. The experiments do not test recovery from partial coverage. Developing an estimator that uses the partial coverage allowed by the theory remains future work.
+
+\paragraph{Contributions.}
+\begin{itemize}
+    \item \textbf{Coverage conditions} (Section~\ref{sec:ident}). We prove two necessary conditions for local identification: a count, at most $n(n+1)/6$ missing pairs, and a cover condition on missing pairs concentrated on few neurons. Exact modular computation over every pattern on three to ten neurons shows that the two conditions are also sufficient there for a generic circuit, in the zero-diagonal model and with self-connections allowed. In the zero-diagonal model the two-neuron circuit is the one exception. For every size we prove three sufficient conditions for generic local identification. Global identification would also rule out distant alternatives. We construct an exact sign-flipped alternative for every pattern splitting the neurons into unrecorded groups.
+    \item \textbf{Nonlinear estimand and stability} (Section~\ref{sec:nonlinear}). For $x_{t+1} = W\phi(x_t) + b_{t+1}$, suppose the pooled entries estimate common, noiseless population moments with an invertible same-time moment, the states are zero-mean Gaussian and the inputs are uncorrelated with the state. The pooled solve, before any structural prior, then converges to $W$ with each presynaptic column scaled by its mean gain, the average local slope of the activation. Wherever the mean gains are nonzero, the support of $W$, meaning which entries are nonzero, is preserved. For non-negative $W$, a 1-Lipschitz activation and a Perron bound below one, the dynamics contract in a weighted norm and have at most one fixed point for each constant input. A four-neuron counterexample shows that with signed weights a spectral radius (largest eigenvalue magnitude) below one no longer guarantees either.
+    \item \textbf{Formal checks.} Seven lemmas behind these results, including exact recovery, the oracle identity, the sign flip, the time reversal of single-neuron designs, contraction and uniqueness of the fixed point, are checked in Lean~4 with Mathlib (Appendix~\ref{sec:app_lean}).
+    \item \textbf{Experiments} (Section~\ref{sec:experiments}). On synthetic circuits of 15 to 300 neurons we compare the pooled estimator with reference estimators and measure the precision of the refined estimate, the fraction of estimated connections that are real, and its recall, the fraction of real connections recovered. We vary stimulation gain, recording fraction, nonlinearity, observation noise and cell labels, and measure the gap to an oracle and each stage's runtime.
+\end{itemize}
+
+% ============================================================================
+\section{Problem and recording designs}
+\label{sec:formulation}
+% ============================================================================
+
+\paragraph{Circuit model.}
+The circuit evolves as
+\begin{equation}
+    x_{t+1} = W \phi(x_t) + b_{t+1},
+    \label{eq:dynamics}
+\end{equation}
+with state $x_t \in \R^N$, weights $W \in \R^{N \times N}$ where $W_{ij}$ is the weight from neuron $j$ to neuron $i$, and an elementwise nonlinearity $\phi$, by default $\tanh$. The input $b_{t+1} = b^{\mathrm{stim}}_{t+1} + b^{\mathrm{CPG}}_{t+1}$ has two parts. External stimulation supplies independent Gaussian noise on a subset of neurons. Intrinsic drive comes from a synthetic driver that we call a central pattern generator (CPG) after its biological counterparts \citep{marder2001central}: a fixed random network driven by the circuit's state and an autonomous chaotic reservoir \citep{sussillo2009generating} (Appendix~\ref{sec:app_cpg}). Its output is therefore correlated with the state. The theory of Section~\ref{sec:ident} uses the linear special case $\phi(x) = x$ with $b_{t+1} = \varepsilon_{t+1}$ white, meaning uncorrelated across time, and uncorrelated with $x_t$.
+
+\paragraph{Structural priors.}
+Three modeling choices follow connectomics. Self-connections are excluded, $W_{ii} = 0$, as a simplifying assumption. The graph of $W$ is strongly connected: every neuron can be reached from every other along directed connections. This models the large strongly connected core of the \textit{Drosophila} connectome \citep{lin2024network}. Strong connectivity makes $W$ irreducible. Weights are non-negative, $W_{ij} \geq 0$, so the Perron--Frobenius theorem controls its spectral radius $\rho(W)$. Section~\ref{sec:nonlinear} shows that non-negativity also makes the stability argument work, and the discussion returns to its biological cost.
+
+\paragraph{Recording designs.}
+Session $k$ records the neurons $\mathcal{M}_k \subseteq \{1, \ldots, N\}$, with $y^{(k)}_t = P_{\mathcal{M}_k} x_t + \epsilon_t$ and $\epsilon_t \sim \mathcal{N}(0, \sigma_\epsilon^2 I)$. It stimulates the neurons $\mathcal{S}_k$. A pair $\{i, j\}$ is recorded together if $i, j \in \mathcal{M}_k$ for some $k$. Pooling across sessions gives, for each neuron and each pair recorded together, the same-time covariance $\Sigma_0 = \Cov(x_t)$ and the one-step covariance $\Sigma_1 = \Cov(x_{t+1}, x_t)$ in both orders. The theory assumes that every session samples the same stationary process, whose statistics do not change over time, and reads it out without noise. The pooled entries are then moments of one distribution. Observation noise adds $\sigma_\epsilon^2 I$ to the pooled same-time moment (Section~\ref{sec:methods}). We assume that every neuron is recorded in at least one session, so that its variance and its one-step autocovariance are among the pooled moments, and all coverage results below rest on this. A neuron that is never recorded could be rescaled, with $W \to HWH^{-1}$ and $D \to HDH$ for a positive diagonal $H$ that differs from the identity only at that neuron, without changing any recorded moment. Under this assumption, only the set $\mathcal{P}$ of missing pairs, those never recorded together, matters for what the pooled data can determine. A session of any size contributes exactly the pairs inside it. We write $m = |\mathcal{P}|$ and call $\mathcal{P}$ the coverage pattern. The estimation problem is to recover $W$ from the $K$ sessions.
+
+% ============================================================================
+\section{Identifiability}
+\label{sec:ident}
+% ============================================================================
+
+This section concerns the stationary linear model $x_{t+1} = W x_t + \varepsilon_t$, with $\varepsilon_t$ white, uncorrelated with $x_t$, and with diagonal covariance $D$ whose entries are positive. In the zero-diagonal model, the default here, $W$ has a zero diagonal and $\rho(W) < 1$. We also treat the model with self-connections allowed. Proofs are in Appendix~\ref{sec:app_proofs}.
+
+For example, sessions recording neurons $\{0,1,2\}$ and $\{1,2,3\}$ of a four-neuron circuit leave only pair $\{0,3\}$ missing. This leaves three unknown moments, one same-time and two one-step entries, subject to $n(n+1)/2 = 10$ completion equations in the zero-diagonal model.
+
+\subsection{Full coverage}
+
+When every pair is recorded, both covariance matrices are complete. Under its assumptions, the theorem recovers the unique circuit by multiplying the one-step covariance by the inverse same-time covariance.
+
+\begin{theorem}[Recovery from full coverage]
+\label{thm:full}
+If every pair of neurons is recorded together, $\Sigma_0$ is invertible, and $\E[\varepsilon_t x_t^\top] = 0$, then $\Sigma_1 = W \Sigma_0$ and $W = \Sigma_1 \Sigma_0^{-1}$ is the only weight matrix consistent with the pooled moments.
+\end{theorem}
+
+The assumption $\E[\varepsilon_t x_t^\top] = 0$ is essential. The CPG drive of Eq.~\eqref{eq:dynamics} violates it, and Section~\ref{sec:nonlinear} gives the resulting estimand. Theorem~\ref{thm:full} does not need $\varepsilon_t$ to have diagonal covariance. With self-connections allowed and unrestricted noise covariance, a single missing entry prevents identification. Changing an unrecorded entry of $\Sigma_1$ and setting $W' = \Sigma_1' \Sigma_0^{-1}$ reproduces every recorded moment with a stable $W'$ and a positive-definite noise covariance. In the zero-diagonal model this $W'$ is not admissible because its diagonal is generally nonzero. Small examples remain locally identified with one missing pair even under unrestricted noise (Appendix~\ref{sec:app_ident_cases}). Independent noise in each neuron, as in the linear model of \citet{turaga2013inferring}, adds equations that tie the unrecorded entries to the recorded ones.
+
+\subsection{What the dynamics add}
+
+Filling in the missing moments must give a valid state covariance, noise uncorrelated across neurons, and no self-connections. The following conditions enforce these requirements and imply stability.
+
+\begin{proposition}[Admissible completions]
+\label{prop:admissible}
+A completion of the unrecorded entries of $\Sigma_0$ and $\Sigma_1$ comes from such a circuit if and only if $\Sigma_0 \succ 0$, the matrix $\Sigma_0 - \Sigma_1 \Sigma_0^{-1} \Sigma_1^\top$ is diagonal with positive entries, and $\Sigma_1 \Sigma_0^{-1}$ has a zero diagonal. The circuit is then $W = \Sigma_1 \Sigma_0^{-1}$ with $D = \Sigma_0 - W \Sigma_0 W^\top$, and $\rho(W) < 1$ follows: if $W^\top v = \lambda v$ then $(1 - |\lambda|^2)\, v^* \Sigma_0 v = v^* D v > 0$.
+\end{proposition}
+
+Each missing pair leaves three unknowns: one same-time and two one-step entries. A pattern with $m$ missing pairs therefore has $3m$ unknowns constrained by $n(n-1)/2 + n = n(n+1)/2$ polynomial equations. Positive definiteness alone constrains nothing locally because small changes to a missing entry of a positive-definite $\Sigma_0$ preserve positive definiteness. Completion of $\Sigma_0$ alone \citep{bishop2014deterministic} thus needs a low-rank assumption, and the covariance of this model is full rank because every neuron receives its own noise. The one-step covariance supplies the extra information that makes partial coverage informative.
+
+We say a circuit is \emph{locally identifiable} from a pattern if no other circuit with the same pooled moments lies nearby. The \emph{deficiency} of a pattern at a circuit is the number of directions in which $(W, D)$ can move without changing the pooled moments to first order. A property holds \emph{generically} if it holds for all $(W, D)$ outside a lower-dimensional subset of the stable region.
+
+\subsection{Necessary conditions}
+
+There must be at least as many equations as unknown missing moments to identify a generic circuit locally.
+
+\begin{proposition}[Count]
+\label{prop:count}
+If $3m > n(n+1)/2$, no generic circuit is locally identifiable. With self-connections allowed the condition is $3m > n(n-1)/2$.
+\end{proposition}
+
+At $n = 15$ the count allows at most 40 of the 105 pairs (38\%) to go unrecorded. As $n$ grows the allowed fraction tends to one third (Figure~\ref{fig:coverage}B).
+
+The total count is insufficient if too many missing pairs touch a small group of neurons. The cover condition checks every such group for this concentration.
+
+\begin{proposition}[Cover]
+\label{prop:cover}
+Let $A$ be a set of $a \leq n/2$ neurons and $m_A$ the number of missing pairs that involve a neuron of $A$. At a generic circuit the deficiency is at least
+\begin{equation}
+    3 m_A - \bigl(n + 2a(n-a)\bigr),
+    \label{eq:cover}
+\end{equation}
+or $3 m_A - 2a(n-a)$ with self-connections allowed. Local identification therefore requires $3 m_A \leq n + 2a(n-a)$ for every such $A$.
+\end{proposition}
+
+The mechanism is a bottleneck. When the missing pairs all touch $A$, the other neurons are recorded together in every pair. Information about the unrecorded entries must then pass through the $a(n - a)$ weights from $A$ into the rest, which can impose only a limited number of independent constraints. Three cases follow from Eq.~\eqref{eq:cover}. One neuron carrying every missing pair is always allowed by the condition. Two neurons never recorded together need at least $(n-1)/3$ recorded pairs between them and the other neurons, counting a shared partner twice, which is five at $n = 15$. With self-connections allowed, every neuron must be recorded with at least a third of the others.
+
+\subsection{Exact results up to ten neurons}
+
+In the ranges below, the count and cover conditions completely determine generic local identification. The formula also counts the independent directions of ambiguity to first order when either condition fails.
+
+\begin{proposition}[Exact deficiency for $n \leq 10$]
+\label{prop:exact}
+For $3 \leq n \leq 10$ in the zero-diagonal model, and for $n \leq 10$ with self-connections allowed, the generic deficiency of every coverage pattern equals
+\[
+\max\Bigl\{0,\; 3m - \tfrac{n(n+1)}{2},\; \max_A \bigl(3m_A - n - 2a(n-a)\bigr)\Bigr\},
+\]
+with $3m - n(n-1)/2$ and $3m_A - 2a(n-a)$ when self-connections are allowed. A pattern therefore identifies a generic circuit locally exactly when it meets both conditions.
+\end{proposition}
+
+The proof is computational. We enumerate every pattern up to relabeling: 12{,}005{,}168 patterns at ten neurons, 274{,}668 at nine, 12{,}346 at eight, and 1{,}249 at three to seven in the zero-diagonal model and 1{,}251 at two to seven with self-connections. For each pattern we compute the Jacobian of the moment map, the matrix of first-order changes of the moments as $(W, D)$ changes. The calculation uses exact arithmetic modulo a prime at a random circuit. The Jacobian's entries are rational functions of $(W, D)$. A nonzero minor modulo the prime certifies a minor that is not identically zero, bounding the generic deficiency from above. For every pattern this upper bound equals the lower bound of Propositions~\ref{prop:count} and~\ref{prop:cover}. The two-neuron circuit is the one exception. The count allows its single pair to be missing, but then $\Sigma_0[0,1] = W_{01}W_{10}\Sigma_0[0,1]$ forces $\Sigma_0[0,1] = 0$. Both one-step autocovariances vanish, and $W$ is not identified. Figure~\ref{fig:coverage}A shows the fraction of patterns that identify the circuit as missing pairs accumulate.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig11_coverage.pdf}
+\caption{\textbf{Which coverage patterns identify the circuit.} \textbf{(A)} Fraction of coverage patterns, counted up to relabeling, that identify a generic circuit locally in the zero-diagonal model, against the number of pairs never recorded together, for six to nine neurons. Ticks mark each size's count limit $\lfloor n(n+1)/6 \rfloor$. By Proposition~\ref{prop:exact}, a pattern identifies exactly when it meets the count and cover conditions. \textbf{(B)} The count limit as a fraction of all pairs, which tends to one third, and the fraction guaranteed harmless for every pattern by Corollary~\ref{cor:third}. At 15 neurons these are 40 and 5 of 105 pairs.}
+\label{fig:coverage}
+\end{figure}
+
+\subsection{Sufficient conditions for every size}
+
+Upper bounds on the deficiency come from circuits with small weights. Writing $W = \epsilon V$ and $D = I$, the linear system for deficiency directions simplifies as $\epsilon \to 0$ to one unknown vector per neuron. The rank can only drop in this limit (Lemma~\ref{lem:smallweight}), so a limit without nonzero deficiency directions proves generic local identification.
+
+The first sufficient condition orders neurons so that earlier neurons supply enough recorded partners for each next neuron.
+
+\begin{theorem}[Ordering]
+\label{thm:peel}
+Let $d_p$ be the number of partners that neuron $p$ is never recorded with. If the neurons can be ordered so that each neuron $p$ is recorded with at least $d_p$ of the neurons before it, the circuit is generically locally identifiable, in both models.
+\end{theorem}
+
+The ordering condition yields three simpler recording designs that guarantee generic local identification.
+
+\begin{corollary}
+\label{cor:third}
+In both models the circuit is generically locally identifiable if (a) at least $k$ neurons are recorded with every other neuron and no neuron misses more than $k$ partners, (b) at most $n/3$ pairs are missing, or (c) no neuron belongs to more than one missing pair and some neuron belongs to none.
+\end{corollary}
+
+\begin{theorem}[One neuron carries every missing pair]
+\label{thm:star}
+In the zero-diagonal model with $n \geq 3$, if every missing pair contains one neuron $v$, the circuit is generically locally identifiable, whichever of $v$'s pairs are missing.
+\end{theorem}
+
+In practice this means a neuron that is only ever recorded alone does not prevent identification, provided every other pair is recorded. The three results reach different patterns. At 15 neurons the ordering argument certifies all of 40 uniform random patterns with 10 missing pairs and 18 of 40 with 20. The full small-weight system certifies all 40 at the count limit of 40.
+
+The exact characterization by count and cover remains unproved beyond ten neurons.
+
+\begin{conjecture}
+\label{conj:main}
+For every $n \geq 11$, in both models, the generic deficiency is given by the formula of Proposition~\ref{prop:exact}. In particular the count and cover conditions together suffice for local identification.
+\end{conjecture}
+
+Beyond the exhaustive range, no counterexample appeared in 188 designed patterns on 8 to 18 neurons, in which groups of neurons are never recorded with each other. Nor did one appear in 2{,}400 random patterns within the count on 8, 9, 10 and 12 neurons drawn to concentrate missing pairs on a few neurons. Uniformly random patterns at the count limit were identified in all 80 trials on 8 to 15 neurons. A rank formula for the small-weight system alone would not settle the conjecture. Some identified patterns, including a nine-neuron example in Appendix~\ref{sec:app_proofs}, have excess nullity, or additional unconstrained directions, in that limit.
+
+\subsection{Limits of local identification}
+\label{sec:ident_limits}
+
+Local identification allows distant alternatives. Two constructions give exact matches. If the recorded pairs split the neurons into groups that are never recorded with each other, let $T$ be diagonal with $-1$ on one group and $1$ elsewhere. The circuit $TWT$, with the same noise, has the same recorded moments and differs from $W$ in every nonzero weight between the group and the rest. With signed weights such a pattern is never identified globally, whatever its rank. Non-negative weights exclude the flipped circuit. When every session records a single neuron, a stationary process and its time reversal have the same autocovariances at every lag. With equal noise variance on every neuron, the reversal of a directed ring of equal weights is the same ring wired the other way, so the two rings cannot be told apart. With unequal noise variances the reversed ring and the transposed $W$ are in general different circuits. Both constructions are checked in Lean (Appendix~\ref{sec:app_lean}). In small count-tight instances, numerical searches also found additional circuits that reproduce the pooled moments to rounding error, in one case a second non-negative circuit.
+
+Two further limits matter for practice. The statements are generic, and the sparse circuits of our generator are not generic. In random 15-neuron trials with the generator's sparse supports and every off-diagonal weight treated as unknown, the Jacobian had full rank in 10, 8, 10 and 0 of 10 trials at 10, 20, 30 and 40 missing pairs. The generic count limit may therefore be optimistic for sparse circuits. Identifiability concerns whether exact moments determine $W$; it does not determine how many samples estimation needs. An estimator that solves the equations of Proposition~\ref{prop:admissible} is the practical counterpart of these results.
+
+% ============================================================================
+\section{Nonlinear dynamics and stability}
+\label{sec:nonlinear}
+% ============================================================================
+
+\paragraph{The estimand.}
+For the nonlinear model, write the uncentered population moments $M_0 = \E[x_t x_t^\top]$, $M_1 = \E[x_{t+1} x_t^\top]$, $M_{\phi x} = \E[\phi(x_t) x_t^\top]$ and $M_{bx} = \E[b_{t+1} x_t^\top]$. These are averages of activity products without subtracting means, the quantities the implementation pools. Assume every session shares these moments, every pair is recorded together and $M_0$ is invertible. Eq.~\eqref{eq:dynamics} then gives $M_1 = W M_{\phi x} + M_{bx}$. The pooled linear solve approaches the true weights plus an activation-mismatch term and an input-correlation term:
+\begin{equation}
+    M_1 M_0^{-1} \;=\; W \;+\; \underbrace{W (M_{\phi x} - M_0) M_0^{-1}}_{e_1:\ \text{model mismatch}} \;+\; \underbrace{M_{bx} M_0^{-1}}_{e_2:\ \text{input correlation}}.
+    \label{eq:error}
+\end{equation}
+This identity between complete population moments holds before any structural prior is applied. It excludes finite-sample error, observation noise and the error introduced when each pooled entry averages over a different set of sessions. For zero-mean Gaussian states and any differentiable $\phi$ with integrable derivative, Stein's lemma \citep{stein1981estimation}, closely related to Price's theorem \citep{price1958useful}, gives $M_{\phi x} = D_\phi M_0$ with $D_\phi = \diag(\E[\phi'(x_{t,i})])$. Thus $e_1 = W(D_\phi - I)$. Without input correlation, the estimand, the estimator's population target, is $W D_\phi$. Each presynaptic column $j$ of $W$ is scaled by its mean gain $d_j$, and the support of $W$ is preserved. For $\phi = \tanh$, $d_j = \E[\mathrm{sech}^2(x_{t,j})] \in (0, 1)$ and $1 - d_j \approx \sigma_j^2$ at small state variance $\sigma_j^2$ (Appendix~\ref{sec:app_price}). For Gaussian states with mean $\mu$, $M_{\phi x}$ gains the term $(\E[\phi(x)] - D_\phi \mu)\mu^\top$. This matters for activations with an offset such as the sigmoid. The intrinsic drive makes $e_2$ nonzero because the CPG output depends on the state. The CPG-driven states of the simulations are not shown to be Gaussian, so $W D_\phi$ is a reference point for the experiments, not a derived property of them.
+
+\paragraph{Stability.}
+The generator scales $W$ to $\rho(W) \approx 1$, at the edge of stability, so that sustained activity comes from the inputs. A spectral radius below one with a 1-Lipschitz activation does not imply stability for signed weights. A four-neuron signed $W$ with $\rho(W) = 0.951$ has a stable nonzero fixed point of $x \mapsto W \tanh(x)$, an activity state unchanged by the update. Its residual is $1.1 \times 10^{-16}$ and its Jacobian spectral radius is 0.956 (Appendix~\ref{sec:app_spectral}). For non-negative weights, the following bound shows that one update shrinks a positively weighted distance between states when the factor is below one.
+
+\begin{proposition}[Contraction for non-negative weights]
+\label{prop:contraction}
+Let $W \geq 0$ entrywise, let $\phi$ be 1-Lipschitz, and let $u > 0$ satisfy $u^\top W \leq \rho\, u^\top$. Then for all $x, y$,
+\[
+\textstyle\sum_i u_i \bigl|[W\phi(x) - W\phi(y)]_i\bigr| \;\leq\; \rho \sum_j u_j |x_j - y_j|,
+\]
+so for $\rho < 1$ the map $x \mapsto W\phi(x) + c$ is a contraction in this norm and has at most one fixed point for every constant input $c$. If $W$ is irreducible, the left Perron vector gives such a $u$ with $\rho = \rho(W)$.
+\end{proposition}
+
+At $\rho(W) = 1$ with irreducible $W \geq 0$ and $\phi = \tanh$, the function $V(x) = v^\top |x|$ with the positive left Perron vector $v$ strictly decreases away from the origin, so the origin attracts globally. No contraction constant below one exists, and the critical mode decays only about as $t^{-1/2}$. The saturation of $\tanh$ is essential here: with the identity activation, a state along the Perron mode stays constant. A unique eigenvalue of largest modulus requires a primitive $W$, which irreducibility alone does not guarantee (Appendix~\ref{sec:app_spectral}). Proposition~\ref{prop:contraction} and the 1-Lipschitz property of $\tanh$ are checked in Lean.
+
+% ============================================================================
+\section{Estimation}
+\label{sec:methods}
+% ============================================================================
+
+\paragraph{Pooled estimator.}
+For each pair $(i, j)$, the estimator averages the empirical same-time and one-step moments over the sessions that recorded both neurons, with mask $S^{(k)}_{ij} = \mathbf{1}[i, j \in \mathcal{M}_k]$, and solves once:
+\begin{equation}
+    \hat{M}_{\ell, ij} \;=\; \frac{\sum_k S^{(k)}_{ij} \hat{M}^{(k)}_{\ell, ij}}{\sum_k S^{(k)}_{ij}} \quad (\ell = 0, 1), \qquad
+    \hat{W} \;=\; \hat{M}_1 \hat{M}_0^{\dagger}.
+    \label{eq:estimator}
+\end{equation}
+Here $\dagger$ denotes the pseudoinverse, a generalized inverse that also applies to singular matrices. The session moments are uncentered, $\hat{M}^{(k)}_0 = Y_{-}^\top Y_{-} / (T - 1)$ and $\hat{M}^{(k)}_1 = Y_{+}^\top Y_{-} / (T - 1)$ over consecutive time steps. Entries for pairs never recorded together are set to zero. \citet{soudry2015shotgun} derived the same pooled solution, up to a scale on each row, before adding a correction and a sparsity prior. The estimator then sets the diagonal to zero and clips negative entries to zero. With observation noise that is white in time, independent of the state and isotropic, $\hat M_0$ gains $\sigma_\epsilon^2 I$. The solve then becomes a ridge regression, which penalizes large weights, with penalty $\sigma_\epsilon^2$. Reading this as a ridge-shrunken $W$ also needs linear dynamics and $M_{bx} = 0$.
+
+\paragraph{Lag-covariance screen.}
+The refinement zeros $W_{ij}$ wherever the pooled same-time moment exceeds the one-step moment, $\hat{M}_{0, ij} > \hat{M}_{1, ij}$. The motivation is that a positive direct weight from $j$ to $i$ adds a positive term $W_{ij} d_j M_{0, jj}$ to $M_{1, ij}$ (Appendix~\ref{sec:app_granger_rule}). The screen is a heuristic, and it can remove true edges even when every weight is non-negative: in a stable linear circuit with $\rho(W) = 0.8$ and unit noise, a true edge has same-time covariance 0.817 and one-step covariance 0.798, and the screen deletes it. We call it a lag-covariance screen, after the intuition of Granger causality \citep{granger1969investigating}, but it is not a Granger test, which compares nested predictive models.
+
+\paragraph{Refinement.}
+Starting from the pooled moments, the refinement takes gradient steps on $\|A - \hat{M}_1\|_F^2$ over $A$, where $W = A \hat{M}_0^{\dagger}$, and after each step sets the diagonal of $W$, its negative entries and the screen's zero mask to zero and backsolves into $A$ with a small ridge. This clip-and-backsolve step is not the Euclidean projection for that objective, so the refinement is a heuristic without a guarantee of reaching the constrained minimum. The constraints are imposed during the iterations, and the returned matrix is a ridge backsolve that is not projected again, so a strict ``$> 0$'' edge threshold can count small residual violations. The refinement does not enforce a spectral-radius bound. Algorithm~\ref{alg:pipeline} summarizes the pipeline.
+
+\begin{algorithm}[ht]
+\caption{Pooled estimator with lag-covariance screen}
+\label{alg:pipeline}
+\begin{algorithmic}[1]
+\REQUIRE Sessions $\{(y_t^{(k)}, \mathcal{M}_k)\}_{k=1}^K$
+\ENSURE Estimated connectivity $\hat{W}$
+\STATE $\hat{M}_0, \hat{M}_1, C \leftarrow 0$
+\FOR{$k = 1, \ldots, K$}
+    \STATE $S \leftarrow \mathbf{1}_{\mathcal{M}_k} \mathbf{1}_{\mathcal{M}_k}^\top$ \COMMENT{pairs recorded together}
+    \STATE $\hat{M}_1 \mathrel{+}= S \odot \hat{M}^{(k)}_1$; \quad $\hat{M}_0 \mathrel{+}= S \odot \hat{M}^{(k)}_0$; \quad $C \mathrel{+}= S$
+\ENDFOR
+\STATE $\hat{M}_\ell \leftarrow \hat{M}_\ell \oslash C$ where $C > 0$, and $0$ elsewhere
+\STATE $\hat{W} \leftarrow \hat{M}_1 \hat{M}_0^{\dagger}$; \quad $\diag(\hat{W}) \leftarrow 0$; \quad $\hat{W} \leftarrow \max(\hat{W}, 0)$
+\STATE $Z \leftarrow \{(i,j) : \hat{M}_{0,ij} > \hat{M}_{1,ij}\}$ \COMMENT{screen}
+\STATE $\hat{W} \leftarrow \mathrm{Refine}(\hat{M}_0, \hat{M}_1, Z)$ \COMMENT{gradient steps, clip, ridge backsolve}
+\RETURN $\hat{W}$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Sessions needed for full coverage.}
+With $m$ of $N$ neurons recorded in each session, chosen uniformly and independently across sessions, a given pair is recorded together with probability $p = m(m-1)/(N(N-1))$. A union bound over the $\binom{N}{2}$ pairs gives full coverage with probability at least $1 - \delta$ once $K \geq \log(\binom{N}{2}/\delta) / (-\log(1 - p))$. At $N = 300$, $m = 200$ and $\delta = 0.001$ this is 31 sessions, and the looser form with $p$ in the denominator gives 40. At the default $N = 15$, $m = 10$ and $K = 50$, a given pair is missed with probability about $7 \times 10^{-13}$. In every experimental design except 5 of 15 recorded, the probability is below $2 \times 10^{-7}$. At 5 of 15 an expected 0.7 of the 105 pairs go unrecorded. The ratio $KT/N^2$ of samples to parameters is a useful heuristic for estimation quality, though not a rank condition for moments assembled pair by pair. At $N = 159$ the median condition numbers of $\hat{M}_0$ are 49{,}850, 432 and 190 at $T = 100$, 350 and 1000, where $KT/N^2$ is 0.198, 0.692 and 1.978.
+
+\paragraph{Computational cost.}
+Accumulation costs $O(KTN^2)$ and is the only stage that depends on $T$. The solve is $O(N^3)$, the priors $O(N^2)$, and the refinement runs $G = 200$ gradient steps of $S = 3$ sub-iterations at $O(N^3)$ each. Table~\ref{tab:complexity} gives the measured stage medians. The refinement takes 97\% of the total at $N = 300$, and the pseudoinverse 0.3\%. Within the refinement, projection onto the constraints takes 59\% of the time and the backsolve 32\%, because the screen's zero mask holds 41{,}421 positions at $N = 300$, 46\% of all entries, on each of 600 inner iterations. Between $N = 159$ and $N = 300$ the total grows with exponent 2.05, a measurement over two sizes and not an asymptotic rate. The current code holds all $K$ sessions in memory. A streaming implementation would need $O(N^2 + TN)$.
+
+\begin{table}[ht]
+\centering
+\caption{Stage costs and measured times. Each time is the median of 5 repetitions on an Apple M3 Max, with $T = 1000$, $K = 50$, two thirds of the neurons recorded and five CPG and five stimulated neurons at every $N$. The total is the sum of the stage medians and excludes simulation and diagnostics.}
+\label{tab:complexity}
+\small
+\begin{tabular}{lcrr}
+\toprule
+Stage & Cost & $N{=}15$ & $N{=}300$ \\
+\midrule
+Moment accumulation & $O(KTN^2)$ & 0.8 ms & 70 ms \\
+Pseudoinverse and product & $O(N^3)$ & 0.1 ms & 8 ms \\
+Structural priors & $O(N^2)$ & $<$0.1 ms & $<$1 ms \\
+Refinement & $O(GSN^3)$ & 14.5 ms & 2679 ms \\
+\midrule
+Total & & 15.3 ms & 2758 ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Experiments}
+\label{sec:experiments}
+% ============================================================================
+
+\subsection{Setup}
+
+Synthetic circuits have random non-negative weights on a strongly connected directed graph, scaled to $\rho(W) \approx 1$. CPG drive acts on a third of the neurons and independent Gaussian stimulation of gain $\sigma$ on a third. The stimulated neurons are redrawn in every session. Defaults are $N = 15$, $T = 1000$ steps per session, $K = 50$ sessions, 10 of 15 neurons recorded per session, five CPG and five stimulated neurons, $\phi = \tanh$ and $\sigma = 1$. Each experiment varies one or two parameters (Table~\ref{tab:design}) over 10 random circuits. We report the median of $\|W - \hat W\|_F / N$, the root-mean-square weight error over all matrix entries. The 95\% bias-corrected and accelerated (BCa) bootstrap intervals for the median use 1{,}000 resamples and adjust for bias and asymmetry in the resampled distribution.
+
+Reference estimators, defined in Appendix~\ref{sec:app_baselines}, are \emph{Chance}, independent uniform weights on every entry; \emph{Adj}, the true adjacency with random weights; \emph{Spec}, random weights on the true adjacency scaled down to at most the true spectral radius; \emph{VAR} (vector autoregression), a per-session least-squares fit averaged across sessions; and \emph{GLM} (generalized linear model), a per-session ridge regression averaged across sessions. Adj and Spec are given the true support, and Spec also a spectral-radius ceiling. They are informed references and not draws from a prior. \emph{Pooled} is Eq.~\eqref{eq:estimator} with the structural priors and \emph{Refined} adds the refinement.
+
+The pooled estimator of Section~\ref{sec:methods} fills unrecorded pairs with zero and does not use Proposition~\ref{prop:admissible}, so it cannot exploit partial coverage. In the experiments of Section~\ref{sec:experiments}, a 15-neuron circuit recorded at 10 neurons per session over 50 sessions misses a given pair with probability about $7 \times 10^{-13}$. At 5 neurons per session about $0.7$ of the 105 pairs per circuit go unrecorded, so the experiments rarely approach the boundary.
+
+\begin{table}[ht]
+\centering
+\caption{Experimental design. Each experiment varies the listed parameters with the rest at their defaults.}
+\label{tab:design}
+\small
+\begin{tabular}{clL{4.6cm}L{3.6cm}}
+\toprule
+ & Varied & Values & Question \\
+\midrule
+E1 & Size, duration & $N \in \{15, 159, 300\}$, $T \in \{100, 350, 1000\}$ & How does error scale? \\
+E2 & Estimator & Chance, Adj, Spec, VAR, GLM, Pooled, Refined & How do estimators compare? \\
+E3 & Gain, recording & $\sigma \in [0, 2]$, 5, 10 or 15 of 15 recorded & How do they interact? \\
+E4 & Recording & 5 to 15 of 15 neurons & How much recording is needed? \\
+E5 & Nonlinearity & tanh, ReLU, identity, sigmoid & How sensitive is it to $\phi$? \\
+E6 & Gain & $\sigma \in [0, 5]$, with an oracle & How far is an oracle? \\
+E7 & Stimulated neurons & 0, 10, 20 of $N = 30$ & How many to stimulate? \\
+E8 & Observation noise & $\sigma_\epsilon \in \{0, 0.05, 0.1, 0.2, 0.5\}$ & How sensitive to noise? \\
+E9 & Mislabeled cells & expected 0 to 40\% per session & How accurate must identity be? \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Scaling (E1)}
+
+Table~\ref{tab:baseline} gives the median refined error across size and duration with 10 of every 15 neurons recorded. At $N = 15$ the error is 0.082 by $T = 350$ and does not improve further. Larger circuits are poorly conditioned at $T = 100$ (Section~\ref{sec:methods}) and recover well with longer recordings, reaching 0.014 at $N = 300$ and $T = 1000$, against Chance errors of 0.555 to 0.576 (Figure~\ref{fig:operating}A--B). Dividing by $N$ puts every size on a common scale, the root-mean-square error per entry. Larger circuits in this generator are also sparser. The comparison is therefore not at equal density, and a lower error at larger $N$ does not by itself mean better relative recovery.
+
+\begin{table}[ht]
+\centering
+\caption{E1: median refined error $\|W - \hat W\|_F / N$ over 10 circuits $\times$ 50 sessions, with two-thirds of neurons recorded per session.}
+\label{tab:baseline}
+\begin{tabular}{cccc}
+\toprule
+$N$ & $T{=}100$ & $T{=}350$ & $T{=}1000$ \\
+\midrule
+15   & 0.086 & 0.082 & 0.083 \\
+159  & 0.167 & 0.022 & 0.019 \\
+300  & 0.130 & 0.018 & 0.014 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/fig2_operating_regime.pdf}
+\caption{\textbf{Operating regime} (E1, E3 and E4; 10 circuits $\times$ 50 sessions per condition; shaded bands are 95\% BCa bootstrap intervals for the median). \textbf{(A--B)} E1: error against duration $T$ and size $N$. \textbf{(C)} E3: error against stimulation gain at three recording fractions. At 5 of 15 recorded the error falls sharply from zero gain and is lowest at gain 1 among the sampled gains. At full recording the sampled minimum is at gain 0.5. At gain 0 the refined fit diverged in one circuit at full recording (error $2.4 \times 10^{45}$), and the median counts it. \textbf{(D)} E4: error against the fraction recorded, which falls from 5 to 8 of 15 neurons and then stays near 0.083.}
+\label{fig:operating}
+\end{figure}
+
+\subsection{Estimator comparison (E2)}
+
+At the defaults, the median errors are 0.555 for Chance, 0.178 for Adj, 0.120 for Spec, 0.136 for VAR, 0.117 for GLM, 0.086 for Pooled and 0.083 for Refined (Figure~\ref{fig:granger}D). The pooled estimator is 29\% more accurate than Spec, which is given the true support and a spectral-radius ceiling. It is 37\% and 26\% more accurate than the per-session VAR and GLM fits. Every pair is recorded together in all ten E2 circuits. The per-session baselines differ from the pooled estimator in more than the order of pooling and inversion, so the comparison does not isolate that order as the cause. The refinement raises the median edge precision from 0.304 to 0.401 and lowers the median recall from 0.970 to 0.965, at an edge threshold of zero. It improves the error by 3\%. The saved results contain no separate ablation of the zero-diagonal and non-negativity priors. Across the ten circuits the median correlation between true and estimated weights is 0.93 for the refined estimate and 0.90 for the pooled estimate.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/fig3_granger_compact.pdf}
+\caption{\textbf{E2: estimators and refinement} ($N = 15$, 10 of 15 recorded, $\sigma = 1$, 10 circuits). \textbf{(A--C)} True $W$, the pooled estimate after the zero-diagonal and non-negativity priors, and the refined estimate, for a representative circuit. \textbf{(D)} Median error of each estimator: Chance, Adj, Spec, VAR, GLM, Pooled (0.086) and Refined (0.083). Adj and Spec are given the true support. \textbf{(E)} Spread of the error across the 10 circuits. Appendix~\ref{sec:app_granger_full} has the full version.}
+\label{fig:granger}
+\end{figure}
+
+\subsection{Gap to an oracle (E6)}
+\label{sec:oracle}
+
+The oracle subtracts the true input moment and inverts the true nonlinear moment, $\hat{W}_{\mathrm{oracle}} = (\hat M_1 - \hat M_{bx}) \hat M_{\phi x}^{-1}$. Here $\hat M_{bx}$ pairs each input $b_{t+1}$ with the state $x_t$ it drives. With every neuron recorded, noiseless readout and $\hat M_{\phi x}$ invertible, it returns $W$ exactly because $Y - B = W\Phi$ holds sample by sample (checked in Lean). With partial recording it is an input-informed comparison, not a bound: a real experiment knows neither the CPG input nor the nonlinearity.
+
+Table~\ref{tab:oracle} compares it with the estimators across stimulation gains. The oracle beats both at every gain, by a factor of 2.2 to 5.4 against the refined estimate when there is stimulation. It wins in all ten circuits at every gain except 0.25, where it wins in nine. This is the observed gap to this oracle in this synthetic setup. The oracle changes both the input moment and the nonlinear moment at once, so the gap does not isolate the cost of either.
+
+Without stimulation the oracle is exact to $10^{-8}$ for a simulation-specific reason. Every session then receives the same chaotic input sequence, and the sessions converge to the same trajectory during warm-up despite random initial states. In the circuit checked directly, the recorded inputs of the 50 sessions agree exactly, against a largest difference of 0.83 at gain 0.1. The oracle error is below $4 \times 10^{-9}$ in all ten circuits, as identical sessions would produce. Proposition~\ref{prop:contraction} covers constant inputs and does not explain this because the CPG input depends on the state. The gain-0 conditions of E3 and E6 are therefore copies of one trajectory and not independent sessions.
+
+\begin{table}[ht]
+\centering
+\caption{E6: median errors over 10 circuits ($N = 15$, 10 of 15 recorded, $K = 50$, $T = 1000$). The last column counts circuits in which the oracle beats the refined estimate. At gain 0 the pooled estimate has error 74 in one circuit, and the median counts it.}
+\label{tab:oracle}
+\small
+\begin{tabular}{crrrrr}
+\toprule
+Gain $\sigma$ & Oracle & Pooled & Refined & Oracle / Refined & Oracle better \\
+\midrule
+0 & $<10^{-8}$ & 2.733 & 1.561 & 0.00 & 10 of 10 \\
+0.1 & 0.051 & 0.118 & 0.118 & 0.44 & 10 of 10 \\
+0.25 & 0.038 & 0.089 & 0.084 & 0.45 & 9 of 10 \\
+0.5 & 0.033 & 0.079 & 0.076 & 0.44 & 10 of 10 \\
+1 & 0.028 & 0.086 & 0.083 & 0.34 & 10 of 10 \\
+2 & 0.026 & 0.110 & 0.108 & 0.24 & 10 of 10 \\
+5 & 0.026 & 0.142 & 0.143 & 0.18 & 10 of 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Where the error comes from.}
+Eq.~\eqref{eq:error} splits the population error into model mismatch and input correlation. With every neuron recorded, the split holds for the unprojected pooled estimate to rounding error (relative residual $2.5 \times 10^{-15}$ in the ten E2 circuits). With 10 of 15 recorded it fails, with relative residual 0.16 (0.12 to 0.21), because each pooled entry averages over a different set of sessions. At full recording the two terms are comparable over all entries, with a median ratio of input term to mismatch term of 0.99 (0.51 to 1.45). Off the diagonal the mismatch term is larger, with median ratio 0.64 (0.41 to 0.87). The input-correlation term combines CPG drive and finite-sample correlation of the stimulation with the state. CPG neurons have higher activity variance than the others. Labeling the five highest-variance neurons as CPG neurons, which presumes the true count, gives a median F1 (harmonic mean of precision and recall) of 0.8 against 0.5 for labeling every neuron (Appendix~\ref{sec:app_cpg}, Figure~\ref{fig:dynamics}).
+
+\subsection{Sweeps (E3, E4, E5, E7, E8)}
+\label{sec:robustness}
+
+\textbf{Stimulation and recording (E3).} At 5 of 15 neurons recorded, the median error is 1.514, 0.258, 0.133, 0.117, 0.105 and 0.117 at gains 0, 0.1, 0.25, 0.5, 1 and 2. At full recording the lowest sampled median, 0.074, is at gain 0.5 (Figure~\ref{fig:operating}C). These are sampled minima in one model, not optimal settings for an experiment. Without stimulation the pooled same-time moment is nearly singular, with median condition number $5.5 \times 10^6$ at 10 of 15 recorded against 31 at gain 1, and one of the ten circuits is fitted poorly: its pooled error is 74, and its refined fit diverges at full recording (error $2.4 \times 10^{45}$). The medians count these fits. Because the moment is nearly singular, the refined error of that circuit depends on floating-point details and can differ between machines; the medians agree to three decimals. E3 does not separate this poor conditioning from the shared gain-0 trajectory described in Section~\ref{sec:oracle}.
+\textbf{Recording fraction (E4).} The median error is 0.105, 0.082, 0.083, 0.083 and 0.083 at 5, 8, 10, 12 and 15 of 15 neurons recorded (Figure~\ref{fig:operating}D).
+\textbf{Nonlinearity (E5).} The median refined error is 0.083 for $\tanh$, 0.132 for the sigmoid, 0.168 for ReLU and 0.174 for the identity (Figure~\ref{fig:robustness}A). The bounded activations give lower error in this configuration, and the sigmoid's offset enters through the mean correction of Section~\ref{sec:nonlinear}, but these runs do not isolate the cause.
+\textbf{Stimulated neurons (E7).} At $N = 30$ and $\sigma = 1$ the median error is 0.830 with no stimulated neurons, and 0.051 with 10 or 20 stimulated in each session (Figure~\ref{fig:robustness}D). Only these three levels were tested, and the stimulated set is redrawn every session, so the result does not set a threshold for how many neurons must express an opsin. Fits with an error above 10 occur only in poorly conditioned settings: one circuit at $N = 159$ and $T = 100$ in E1, one circuit at gain 0 in E3 and E6, and three circuits with no stimulated neurons in E7. The medians include them, and the verification script of Appendix~\ref{sec:app_repro} lists them.
+\textbf{Observation noise (E8).} The median error is 0.083, 0.083, 0.084, 0.089 and 0.110 at $\sigma_\epsilon$ = 0, 0.05, 0.1, 0.2 and 0.5.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/fig4_robustness_oracle.pdf}
+\caption{\textbf{Nonlinearity, the oracle and stimulated neurons} (E5, E6 and E7; 10 circuits each). \textbf{(A)} E5: median error of the pooled and refined estimates for four nonlinearities. \textbf{(B)} E6: median error of the oracle, the pooled estimate and the refined estimate against stimulation gain. \textbf{(C)} E6: ratio of oracle error to refined error, below one at every gain. \textbf{(D)} E7: error against the number of stimulated neurons in a 30-neuron circuit. Panels A, B and D show 95\% BCa bootstrap intervals for the median. In D the refined interval at zero stimulated neurons reaches $1.2 \times 10^4$, above the plotted range, because three fits diverged. Panel C shows ratios of medians.}
+\label{fig:robustness}
+\end{figure}
+
+\subsection{Mislabeled cells (E9)}
+\label{sec:misreg}
+
+Pooling assumes that neuron $i$ in one session is the same cell as neuron $i$ in the next, which in practice rests on registration methods such as NeuroPAL \citep{yemini2021neuropal}. E9 scrambles identities: in each session, a random derangement relabels a randomly sized, even number of the recorded neurons among themselves, with none keeping its own label. The expected fraction relabeled is $f$. At $f = 0.10$, for instance, each session relabels 0 or 2 of its 10 recorded neurons with equal probability. The labels of the saved inputs are not scrambled, so oracle and input diagnostics under E9 pair mismatched identities and are not reported. The median refined error is 0.083, 0.095, 0.104, 0.125 and 0.145 at $f$ = 0, 0.05, 0.10, 0.20 and 0.40 (Figure~\ref{fig:misreg}). At $f = 0.10$ the median, 0.104, is below the Spec median of 0.120. Their separate intervals, $[0.095, 0.119]$ and $[0.115, 0.132]$, overlap. These are marginal intervals, not an interval for the paired difference; on the same ten circuits Refined beats Spec in 7. Linear interpolation between the tested 10\% and 20\% places the crossing with Spec near 18\%. Edge recall falls from 0.965 to 0.923 at $f = 0.10$ and 0.863 at $f = 0.40$, and precision from 0.401 to 0.372 and 0.294. Registration accuracy is therefore a requirement of the experimental design in this model. The scrambling models label exchange within a session, only one form of registration error.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/fig10_misreg.pdf}
+\caption{\textbf{E9: mislabeled cells} ($N = 15$, 10 of 15 recorded, 10 circuits). Median error of the pooled and refined estimates against the expected fraction of recorded neurons relabeled in each session, with 95\% BCa intervals. The dashed line is the Spec reference (0.120).}
+\label{fig:misreg}
+\end{figure}
+
+% ============================================================================
+\section{Related work}
+\label{sec:related}
+% ============================================================================
+
+\paragraph{Partial recordings.}
+\citet{soudry2015shotgun} introduced shotgun sampling of spiking networks, pooled the same-time and one-step spike covariances over the time bins in which each pair was observed, and obtained a closed-form pooled-moment solution before a sparsity correction, with expectation maximization as a comparison method. Their moment estimates are consistent when which neurons are observed does not depend on the activity and every pair is observed often enough at both lags. \citet{turaga2013inferring} fit a linear dynamical system with diagonal noise to several partial recordings of one circuit by expectation maximization and, in simulation, estimated connections between two halves that were never recorded together. \citet{mishchenko2016consistent} proved consistency of the complete connectivity estimate when every pair is recorded together and the sessions are sampled often enough, framed the general problem as finding identifying sets of marginal distributions, and from a count of the $N^2$ parameters conjectured that the $N^2$ directed input-output pairs suffice. Our count uses the same degree-of-freedom reasoning, and the coverage conditions answer his identifying-set question for two lags with diagonal noise, including patterns that leave some pairs unrecorded. \citet{bishop2014deterministic} complete a covariance matrix of known low rank from overlapping blocks, and \citet{nonnenmacher2017extracting} show that time lags can substitute for overlap in low-dimensional latent models. The covariance in this model is full rank, which is why the one-step covariance and the noise structure carry the information here.
+
+\paragraph{Connectivity inference and system identification.}
+Generalized linear models \citep{pillow2008spatio} and transfer entropy \citep{schreiber2000measuring} estimate statistical interactions among neurons recorded together; those interactions do not by themselves establish anatomical connections. Granger causality \citep{granger1969investigating, seth2015granger} compares nested autoregressive models, and our screen borrows its intuition without its test. Classical system identification \citep{ljung1998system} fits dynamical models to fully observed series and ties identifiability to inputs rich enough to excite every mode of the system, the role stimulation plays here. Compressed sensing and matrix completion \citep{candes2006robust, candes2009exact, brunton2016discovering} recover sparse or low-rank objects from few measurements. Here $W$ is sparse but its moments are full rank, and the observations are temporal moments rather than matrix entries.
+
+% ============================================================================
+\section{Discussion}
+\label{sec:discussion}
+% ============================================================================
+
+\paragraph{Experimental design.}
+In the linear model with independent noise per neuron, a recording design need not record every pair to identify a generic circuit locally. For 15 neurons any 5 missing pairs are harmless. A neuron that is only ever recorded alone is harmless if every other pair is recorded. No design that misses more than 40 pairs can identify the circuit. Between these bounds, the cover condition says how concentrated the missing pairs may be, and up to ten neurons the two conditions decide every pattern. The Jacobian of the moment map is a computable local test for any design, including designs with more lags or other noise models. With self-connections and unrestricted noise covariance, one missing pair is not identified from lags 0 and 1. Adding lag 2 restores local identification in a small example. With the zero diagonal, lags 0 and 1 suffice in the small examples tested (Appendix~\ref{sec:app_ident_cases}).
+
+\paragraph{The estimator.}
+In the tested synthetic model, the pooled estimator is more accurate than the informed references and the per-session fits. At a strict positive threshold, the full refinement raises the median edge precision from 0.304 to 0.401 and lowers the median recall from 0.970 to 0.965. E2 does not separate the screen from the ridge backsolve that accompanies it. Recovery depends sharply on whether any neurons are stimulated and on how accurately cells are registered. In this setup an oracle that knows the inputs and the nonlinearity is two to five times more accurate, so there is room for improvement. The two error terms of Eq.~\eqref{eq:error} are of the same order off the diagonal (Figure~\ref{fig:dynamics}E). Better handling of the intrinsic drive or of the nonlinear gain may therefore reduce the error, though neither change was tested. The pooled estimator also ignores the equations of Proposition~\ref{prop:admissible}, so it cannot use the partial coverage that the theory allows. The experiments record nearly every pair together and do not test recovery from partial coverage. An estimator that uses those equations is the natural next step.
+
+\paragraph{Limitations.}
+Every experiment is synthetic. The experiments use fixed non-negative connectivity, independent Gaussian stimulation of a set redrawn each session, one CPG per circuit, and states read out directly. Stimulation lowers the error here, but in a real circuit it also perturbs the natural dynamics an experiment sets out to study, and that cost is not measured. Calcium indicators filter activity in time and would mix synaptic delay with indicator kinetics in the one-step covariance. Real synapses have signs. With signed weights the stability argument fails and the sign flip of Section~\ref{sec:ident_limits} becomes a genuine ambiguity. Connectivity changes over time, so a pooled estimate describes connectivity at best at one point in time. The theory is local and generic, and the generator's sparse circuits are not generic. Sufficiency of the two conditions beyond ten neurons is conjectured. A real-data test can follow \citet{turaga2013inferring}: record a whole circuit at once, divide the recording into partial sessions, and compare. Whole-brain \textit{C.~elegans} recordings \citep{kato2015global, yemini2021neuropal} are a natural candidate.
+
+\paragraph{Code and data availability.}
+Code, experiment configurations, saved per-circuit results, the scripts behind every theoretical computation and the Lean~4 sources are at \url{https://github.com/qsimeon/circuits-from-partial-recordings}. Appendix~\ref{sec:app_repro} lists the script behind each reported number.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+
+% ============================================================================
+\section{Proofs for Section~\ref{sec:ident}}
+\label{sec:app_proofs}
+% ============================================================================
+
+Throughout, $x_{t+1} = W x_t + \varepsilon_t$ is stationary, $\varepsilon_t$ is white with covariance $D$, $\E[\varepsilon_t x_t^\top] = 0$, and $\rho(W) < 1$, so that $\Sigma_0$ is the unique solution of the Lyapunov equation $\Sigma_0 = W \Sigma_0 W^\top + D$ and $\Sigma_1 = W \Sigma_0$.
+
+\paragraph{Theorem~\ref{thm:full}.}
+Multiplying $x_{t+1} = W x_t + \varepsilon_t$ on the right by $x_t^\top$ and taking expectations gives $\Sigma_1 = W \Sigma_0 + \E[\varepsilon_t x_t^\top] = W \Sigma_0$. With every pair recorded together, every entry of $\Sigma_0$ and $\Sigma_1$ is among the pooled moments, and invertibility of $\Sigma_0$ gives $W = \Sigma_1 \Sigma_0^{-1}$. Any $W'$ with the same moments satisfies $\Sigma_1 = W' \Sigma_0$, hence $W' = W$. This is statement~1 of Table~\ref{tab:lean}, checked in Lean.
+
+\paragraph{Proposition~\ref{prop:admissible}.}
+If the moments come from a circuit $(W, D)$, then $\Sigma_1 = W \Sigma_0$, so $W = \Sigma_1 \Sigma_0^{-1}$ has a zero diagonal and $\Sigma_0 - \Sigma_1 \Sigma_0^{-1} \Sigma_1^\top = \Sigma_0 - W \Sigma_0 W^\top = D$ is diagonal and positive. $\Sigma_0 = \sum_{k \geq 0} W^k D (W^k)^\top \succeq D \succ 0$. Conversely, given a completion with the three properties, put $W = \Sigma_1 \Sigma_0^{-1}$ and $D = \Sigma_0 - W \Sigma_0 W^\top$. If $W^\top v = \lambda v$ with $v \neq 0$, then $v^* W \Sigma_0 W^\top v = |\lambda|^2 v^* \Sigma_0 v$, so $(1 - |\lambda|^2)\, v^* \Sigma_0 v = v^* D v > 0$ and $|\lambda| < 1$. The stationary process with weights $W$ and noise covariance $D$ then has same-time covariance equal to the unique Lyapunov solution, which is $\Sigma_0$, and one-step covariance $W \Sigma_0 = \Sigma_1$.
+
+\paragraph{The deficiency as a linear system.}
+The remaining results rest on a linear description of the directions that leave the pooled moments unchanged. Call $\mathcal{P}$ the pattern, and let $S$ be symmetric and $T$ arbitrary, both zero outside the missing pairs ($S$ holds changes in the missing same-time entries and $T$ the changes in the missing one-step entries, in both orders).
+
+\begin{lemma}
+\label{lem:linear}
+At any circuit $(W, D)$, the directions $(dW, dD)$ that keep $dW$ zero on the diagonal, keep $dD$ diagonal and leave the pooled moments unchanged to first order correspond one to one with the pairs $(S, T)$ supported on $\mathcal{P}$ that satisfy
+\begin{align*}
+\text{(N)} &\quad \text{the off-diagonal part of } S - T W^\top - W T^\top + W S W^\top \text{ is zero,} \\
+\text{(Z)} &\quad \text{the diagonal of } (T - W S) \Sigma_0^{-1} \text{ is zero.}
+\end{align*}
+The deficiency is therefore the dimension of this solution space. With self-connections allowed, (Z) is dropped.
+\end{lemma}
+
+\begin{proof}
+A direction $(dW, dD)$ changes the moments by $d\Sigma_0$, the solution of $d\Sigma_0 - W d\Sigma_0 W^\top = dW \Sigma_0 W^\top + W \Sigma_0 dW^\top + dD$, and by $d\Sigma_1 = dW \Sigma_0 + W d\Sigma_0$. The map is injective, because $dW = (d\Sigma_1 - W d\Sigma_0)\Sigma_0^{-1}$ and $dD = d\Sigma_0 - dW \Sigma_0 W^\top - W \Sigma_0 dW^\top - W d\Sigma_0 W^\top$ recover the direction. Conversely, for any $(S, T)$ put $dW = (T - WS)\Sigma_0^{-1}$ and $dD = S - TW^\top - WT^\top + WSW^\top$. This direction is admissible exactly when (N) and (Z) hold, and then it produces $d\Sigma_0 = S$ and $d\Sigma_1 = T$, since the Lyapunov equation has a unique solution when $\rho(W) < 1$. The pooled moments are unchanged exactly when $S$ and $T$ vanish on the recorded pairs.
+\end{proof}
+
+\paragraph{Proposition~\ref{prop:count}.}
+The circuit has $n^2$ parameters ($n^2 - n$ weights and $n$ noise variances), and the pooled moments number $2n + 3\bigl(n(n-1)/2 - m\bigr)$, which is fewer than $n^2$ exactly when $3m > n(n+1)/2$. The Jacobian of the moment map then has rank below $n^2$ everywhere. On the open dense set where its rank is largest, the constant-rank theorem makes the circuits with the same moments, near any such circuit, a manifold of positive dimension. $W$ varies along it: for fixed $W$ the map from $D$ to the diagonal of $\Sigma_0$ is linear, with a determinant that is a rational function of $W$ equal to 1 at $W = 0$, so for generic $W$ the recorded diagonal fixes $D$. With self-connections allowed there are $n^2 + n$ parameters and the condition becomes $3m > n(n-1)/2$.
+
+\paragraph{Proposition~\ref{prop:cover}.}
+Solutions of Lemma~\ref{lem:linear} for a pattern are also solutions for any pattern that contains it, so recording more pairs never raises the deficiency, and it suffices to treat the pattern $\mathcal{P}_A \subseteq \mathcal{P}$ of the $m_A$ missing pairs that touch $A$. Write $B$ for the other $b = n - a$ neurons. Every pair inside $B$ is recorded, so $S$ and $T$ vanish on $B \times B$. Put $C = W[B, A]$ and
+\[
+Y = T[B, A] - W[B, B]\, S[B, A] - \tfrac{1}{2}\, C\, S[A, A].
+\]
+Expanding the blocks of $TW^\top$, $WT^\top$ and $WSW^\top$ shows that on $B \times B$ the matrix in (N) equals $-(Y C^\top + C Y^\top)$. If $C$ has rank $r$, the matrices $Y C^\top + C Y^\top$ form a space of dimension $br - r(r-1)/2$: in coordinates where the columns of $C$ span the first $r$ coordinates, they are exactly the symmetric matrices that vanish where the last $b - r$ rows meet the last $b - r$ columns. Since $r \leq a \leq b$, this is at most $ab - a(a-1)/2$, so the $b(b-1)/2$ equations (N) inside $B$ have rank at most $ab - a(a-1)/2$. The other equations (N) number $a(a-1)/2 + ab$, and (Z) adds $n$. The total rank is at most $n + 2ab$, and the deficiency, $3m_A$ minus the rank, is at least $3m_A - (n + 2a(n-a))$. Without (Z) the bound is $3m_A - 2a(n-a)$.
+
+\paragraph{Proposition~\ref{prop:exact}.}
+Patterns up to relabeling are graphs up to isomorphism, which were taken from the NetworkX graph atlas up to seven vertices, generated edge by edge with their complements at eight, and generated with nauty's \texttt{geng} \citep{mckay2014practical} at nine and ten: 4, 11, 34, 156, 1{,}044, 12{,}346, 274{,}668 and 12{,}005{,}168 graphs on 3 to 10 vertices, each with any number of edges. For each graph, the Jacobian of the moment map is evaluated at a random circuit in arithmetic modulo the largest prime below $2^{28}$, in both models. Its entries are rational functions of $(W, D)$ whose denominators are powers of $\det(I - W \otimes W)$, and the computation checks that this determinant is nonzero at the chosen point. A nonzero minor modulo the prime certifies that the same minor, as a rational function, is not identically zero, so it is nonzero at almost every circuit in the stable region. The modular rank deficiency is therefore an upper bound on the generic deficiency. In every pattern it equals the lower bound $\max\{0, 3m - n(n+1)/2, \max_A(3m_A - n - 2a(n-a))\}$ of Propositions~\ref{prop:count} and~\ref{prop:cover}, which fixes the generic deficiency exactly. For $n = 2$ the zero diagonal gives $\Sigma_1 = W\Sigma_0$ with $[\Sigma_1]_{00} = W_{01}[\Sigma_0]_{10}$ and $[\Sigma_1]_{11} = W_{10}[\Sigma_0]_{01}$, and the Lyapunov equation gives $[\Sigma_0]_{01} = W_{01} W_{10} [\Sigma_0]_{01}$, so $[\Sigma_0]_{01} = 0$ whenever $W_{01} W_{10} \neq 1$. Both recorded one-step moments then vanish whatever $W$ is.
+
+\paragraph{The small-weight limit.}
+Put $W = \epsilon V$ with $V$ any matrix with a zero diagonal (any matrix, with self-connections allowed), $D = I$, and $S = \epsilon S'$. Then $\Sigma_0 = I + \epsilon^2 V V^\top + O(\epsilon^4)$. Dividing (N) by $\epsilon$ and (Z) by $\epsilon^2$ gives a system whose coefficients are polynomial in $\epsilon$, with the same rank as the original for $\epsilon \neq 0$. As $\epsilon \to 0$, (N) on a missing pair fixes $S'$ there, $S'_{cd} = \langle x_c, v_d \rangle + \langle v_c, x_d \rangle$, where $x_p$ is the row of $T$ at neuron $p$ (its entries sit at $p$'s missing partners) and $v_p$ is row $p$ of $V$. Eliminating $S'$ leaves one unknown vector per neuron.
+
+\begin{lemma}[Small weights]
+\label{lem:smallweight}
+The generic deficiency is at most the dimension of the solutions $x = (x_p)$ of
+\begin{align*}
+\text{(R)} &\quad \langle x_a, v_b \rangle + \langle v_a, x_b \rangle = 0 \text{ for every recorded pair } \{a, b\}, \\
+\text{($\Delta$)} &\quad \textstyle\sum_{d\,:\,\{c,d\} \in \mathcal{P}} V_{cd}\bigl(\langle v_c, x_d \rangle + \langle v_d, x_c \rangle\bigr) + \langle x_c, V v_c \rangle = 0 \text{ for every neuron } c,
+\end{align*}
+with ($\Delta$) present only in the zero-diagonal model.
+\end{lemma}
+
+\begin{proof}
+(R) is the limit of (N) on the recorded pairs, where $S' = 0$. ($\Delta$) is the limit of (Z): the diagonal of $T$ is zero, and the $\epsilon^2$ term of $\diag\bigl((T - \epsilon^2 V S')(I - \epsilon^2 V V^\top)\bigr)$ is $-\diag(V S' + T V V^\top)$, whose entry $c$ is the left side of ($\Delta$) after substituting $S'$. The rank of a matrix depending continuously on $\epsilon$ can only drop in the limit, so the limit system's nullity bounds the nullity at small $\epsilon > 0$. The generic rank is the largest rank over the stable region, so the nullity at the point $(\epsilon V, I)$ bounds the generic deficiency.
+\end{proof}
+
+\paragraph{Theorem~\ref{thm:peel}.}
+Use Lemma~\ref{lem:smallweight} with (R) only. Go through the ordering and suppose $x$ vanishes at every earlier neuron. For each earlier neuron $b$ recorded with $p$, (R) at $\{p, b\}$ reads $\langle x_p, v_b \rangle = 0$, a condition on the $d_p$ entries of $x_p$ with coefficients $V_{bq}$, $q$ a missing partner of $p$. Choosing $d_p$ such neurons $b$ gives a $d_p \times d_p$ block of $V$ whose row indices (neurons recorded with $p$) and column indices (neurons not recorded with $p$) are disjoint. The block therefore avoids the diagonal and is invertible for generic $V$, so $x_p = 0$. By induction $x = 0$, the limit system has only the zero solution, and the generic deficiency is zero.
+
+\paragraph{Corollary~\ref{cor:third}.}
+(a) Put the $k$ neurons recorded with every other neuron first. Each later neuron is recorded with all $k$ of them and misses at most $k$ partners. (b) At most $2m$ neurons belong to a missing pair, so at least $n - 2m \geq m$ neurons are recorded with every other neuron, and no neuron misses more than $m$ partners. Apply (a) with $k = m$. (c) Put a neuron in no missing pair first. Every later neuron is recorded with it and misses at most one partner.
+
+\paragraph{Theorem~\ref{thm:star}.}
+For $n = 3$ this is part of Proposition~\ref{prop:exact}. For $n \geq 4$ let $J$ be the set of $v$'s missing partners. Then $x_v$ has entries at $J$, and each $x_j$ with $j \in J$ has the single entry $c_j = T[j, v]$. The equations (R) at pairs $\{j, b\}$ with $j, b \neq v$ involve only these entries: $c_j V_{bv} + c_b V_{jv} = 0$, with $c_b = 0$ when $b \notin J$. If $J$ omits some neuron $b \neq v$, this gives $c_j = 0$ directly. Otherwise, with $y_j = c_j / V_{jv}$, any three of the $n - 1 \geq 3$ neurons other than $v$ give $y_j = -y_b = y_c = -y_j$, so every $c_j = 0$. The remaining unknowns, the entries of $x_v$, appear in (R) at each recorded pair $\{v, b\}$ with coefficients $V_{bj}$ and in ($\Delta$) at each $c \in J$ with coefficients $V_{cv} V_{cj}$. The block $(V_{cv} V_{cj})_{c, j \in J}$ equals $\diag(V_{cv})\, V[J, J]$. When $|J| \geq 2$ it is invertible for generic $V$, because $V[J, J]$ has a zero diagonal but its determinant contains the monomial of a permutation of $J$ that moves every index. When $|J| = 1$, a recorded pair $\{v, b\}$ gives $V_{bj} x_v[j] = 0$. So $x_v = 0$. The bound $n \geq 3$ is needed, because with two neurons the single pair contains one neuron and the circuit is not identified. With self-connections allowed ($\Delta$) is absent and the argument does not apply.
+
+\paragraph{Excess nullity in the small-weight limit.}
+The small-weight system does not decide every pattern. On nine neurons, let neurons 2 to 8 be recorded together in every pair except $\{2,4\}$, $\{4,5\}$ and $\{5,6\}$, and let neurons 0 and 1 be recorded only in the pairs $\{0,2\}$, $\{0,3\}$ and $\{1,3\}$. Fifteen pairs are missing, the generic deficiency is zero, and the limit system has nullity 2. The nullity is at least 2 because the unknowns at neurons 0 and 1 alone number 13 (6 and 7 missing partners), and with every other unknown set to zero they meet only the three equations (R) at their recorded pairs and at most eight equations ($\Delta$), since neuron 3 has no missing partner. The modular rank gives the matching upper bound. Such patterns need the higher-order terms in $\epsilon$ or another argument. The equations (R) have the shape of the linear systems of rigidity theory, one vector per vertex and one equation per edge.
+
+\paragraph{The sign flip.}
+Let the recorded pairs split the neurons into groups never recorded with each other, and let $T$ be diagonal with $-1$ on one group and $1$ elsewhere. The circuit $(TWT, D)$ has same-time covariance $T \Sigma_0 T$ and one-step covariance $T \Sigma_1 T$, because $T D T = D$ and $T^2 = I$. Every recorded moment lies inside a group or on the diagonal, where $T \Sigma T$ agrees with $\Sigma$, and every weight between the group and the rest changes sign. This is statement~3 of Table~\ref{tab:lean}.
+
+% ============================================================================
+\section{Identifiability examples}
+\label{sec:app_ident_cases}
+% ============================================================================
+
+\paragraph{Noise covariance and lags.}
+Table~\ref{tab:ident_cases} gives the rank of the Jacobian of the map from $(W, Q)$ to the recorded moments, where $Q$ is the noise covariance, at random parameter points for small designs. Cases A to F allow self-connections, so every entry of $W$ is free. Cases B and C differ only in the noise model. With diagonal $Q$ one missing pair is locally identified, and with unrestricted $Q$ it is not. Cases G and H impose the zero diagonal, which removes $n$ parameters, and the same missing pair is then locally identified even with unrestricted $Q$. In the four-neuron instance with pair $\{0, 1\}$ never recorded together, changing only the unrecorded $\Sigma_1[0,1]$ by $10^{-3}$ and setting $W' = \Sigma_1' \Sigma_0^{-1}$ reproduces every recorded moment with a stable $W'$ and a positive-definite, non-diagonal noise covariance, so with self-connections and unrestricted noise the missing pair is not identified. With diagonal noise the same instance is globally identified: the polynomial system for its three missing moments has exactly one complex solution with $\Sigma_0$ invertible, the true one, because its reduced Gr\"obner basis is linear in each unknown. Case F shows that local identification can be numerically fragile, and the time reversal of Section~\ref{sec:ident_limits} shows that single-neuron sessions do not identify a three-neuron ring globally (statement~4 of Table~\ref{tab:lean}).
+
+\begin{table}[ht]
+\centering
+\caption{Local identifiability of small designs from the Jacobian rank at random parameter points (five for A to F, three for G and H). Cases A to F allow self-connections.}
+\label{tab:ident_cases}
+\small
+\begin{tabular}{clccl}
+\toprule
+Case & Design & Noise & Lags & Locally identified \\
+\midrule
+A & $n = 5$, every pair recorded & diagonal & 0--1 & yes \\
+B & $n = 5$, pair $\{0,1\}$ never recorded & diagonal & 0--1 & yes (rank 30 of 30) \\
+C & as B & unrestricted & 0--1 & no (rank 37 of 40) \\
+C2 & as B & unrestricted & 0--2 & yes \\
+D & $n = 5$, two sessions sharing one neuron & diagonal & 0--3 & yes \\
+E & $n = 2$, never recorded together & diagonal & 0--4 & no (rank 5 of 6) \\
+F & $n = 4$, one neuron per session & diagonal & 0--8 & yes, but fragile$^{a}$ \\
+\midrule
+G & $n = 5$, pair $\{0,1\}$ never recorded, zero diagonal & unrestricted & 0--1 & yes (rank 35 of 35) \\
+H & $n = 4$, pair $\{0,1\}$ never recorded, zero diagonal & unrestricted & 0--1 & yes (rank 22 of 22) \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\footnotesize $^{a}$ Ratio of smallest to largest singular value $3.1 \times 10^{-6}$.}
+\end{table}
+
+\paragraph{Coverage patterns.}
+Table~\ref{tab:coverage_cases} lists patterns whose generic deficiency is exact, because the modular rank and the proved lower bound agree. The eight- and ten-neuron rows are failures within the count. The ten-neuron row has one equation to spare and deficiency 2, so spare equations alone do not give local identification.
+
+\begin{table}[ht]
+\centering
+\caption{Coverage patterns with exact generic deficiency in the zero-diagonal model.}
+\label{tab:coverage_cases}
+\small
+\begin{tabular}{rlL{6.3cm}l}
+\toprule
+$n$ & Missing pairs & Pattern & Result \\
+\midrule
+2 & 1 of 1 & the only pair & not identified \\
+3 & 1 of 3 & one pair & identified \\
+3 & 2 of 3 & one neuron always recorded alone & identified \\
+3 & 3 of 3 & every neuron recorded alone & not identified \\
+4 & 3 of 6 & one neuron always recorded alone & identified \\
+8 & 11 of 28 & sessions $\{0,1\}$, $\{2,\ldots,7\}$, $\{1,2\}$ & deficiency 1 \\
+8 & 11 of 28 & neuron 0 always alone, neuron 1 with two partners & deficiency 1 \\
+10 & 18 of 45 & neurons 3 to 9 together, plus pairs 01, 03, 14, 25, 26, 27 & deficiency 2 \\
+15 & 14 of 105 & one neuron always recorded alone & identified \\
+15 & 27 of 105 & two neurons always recorded alone & deficiency 14 \\
+15 & 36 of 105 & nine neurons never recorded with each other & identified \\
+15 & 36 of 105 & two sessions of 9 sharing 3 neurons & identified \\
+15 & 42 of 105 & two sessions sharing 2 neurons & deficiency 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Distant alternatives.}
+Numerical searches from 120 random starts found no alternative circuit in three four-neuron instances with three pairs missing (one spare equation) whose recorded pairs connect all four neurons. In count-tight instances they found alternatives. With three neurons, one of them always recorded alone, they found 2, 4 and 2 candidate circuits in three instances (residuals below $10^{-11}$), including the true circuit and its sign flip. In one of them a second non-negative circuit reproduces the true circuit's pooled moments to below $10^{-15}$. Its weights differ by up to 0.09, and the unrecorded same-time covariance of 1.03 becomes 1.09. With five neurons and five pairs missing, also count-tight and with connected recorded pairs, three instances gave four, three and two candidates besides the true circuit, of which two, one and one were non-negative. The searches are not exhaustive, so these counts are lower bounds.
+
+% ============================================================================
+\section{Lean formalization}
+\label{sec:app_lean}
+% ============================================================================
+
+Seven statements are checked in Lean~4 with Mathlib, with no unproved steps (Table~\ref{tab:lean}). They cover the algebraic cores of the results that admit short formal proofs. The coverage conditions, Proposition~\ref{prop:exact} and the Perron vector of an irreducible non-negative matrix are not formalized. Mathlib defines irreducible and primitive matrices but does not yet prove the Perron--Frobenius theorem, so statements~5 and~7 take the positive vector $u$ as a hypothesis.
+
+\begin{table}[ht]
+\centering
+\caption{Statements checked in Lean~4.}
+\label{tab:lean}
+\small
+\begin{tabular}{clL{9.2cm}}
+\toprule
+ & File & Statement \\
+\midrule
+1 & \texttt{Recovery.lean} & If $C_1 = W C_0$ and $C_0$ is invertible, then $W = C_1 C_0^{-1}$, and no other weight matrix gives the same pair of covariances (Theorem~\ref{thm:full}). \\
+2 & \texttt{Oracle.lean} & With every neuron recorded and $x_{t+1} = W\phi(x_t) + b_{t+1}$ at every step, the oracle $((Y - B)X^\top)(\Phi X^\top)^{-1}$ returns $W$ exactly whenever $\Phi X^\top$ is invertible. \\
+3 & \texttt{SignFlip.lean} & For $T = \diag(\pm 1)$, the circuit $TWT$ with the same diagonal noise satisfies both moment equations, every covariance between two neurons of the same sign is unchanged, and every weight across the group boundary is negated. \\
+4 & \texttt{Ring.lean} & With equal noise on every neuron, $D = (1 - c)\sigma I$, a circuit with $WW^\top = W^\top W = cI$, such as a ring of equal weights, and its transpose have the same same-time covariance $\sigma I$ and the same single-neuron autocovariance at every lag. For the three-neuron ring with weight $r \neq 0$ the two circuits differ. \\
+5 & \texttt{Contraction.lean} & For $W \geq 0$, 1-Lipschitz $\phi$ and $u > 0$ with $u^\top W \leq \rho u^\top$, $\sum_i u_i |[W\phi(x) - W\phi(y)]_i| \leq \rho \sum_j u_j |x_j - y_j|$ (Proposition~\ref{prop:contraction}). \\
+6 & \texttt{Tanh.lean} & $\tanh$ is 1-Lipschitz. \\
+7 & \texttt{FixedPoint.lean} & Under the hypotheses of statement~5 with $\rho < 1$, $x \mapsto W\phi(x) + c$ has at most one fixed point for every constant $c$. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{The nonlinear gain}
+\label{sec:app_price}
+% ============================================================================
+
+For a jointly Gaussian zero-mean pair $(x_i, x_j)$ and a differentiable $f$ with $\E|f'(x_i)| < \infty$, Stein's lemma \citep{stein1981estimation}, closely related to Price's theorem \citep{price1958useful}, gives $\E[f(x_i) x_j] = \Cov(x_i, x_j)\, \E[f'(x_i)]$. Applied entrywise with $f = \phi$, this gives $M_{\phi x} = D_\phi M_0$ with $D_\phi = \diag(d_1, \ldots, d_N)$ and $d_i = \E[\phi'(x_i)]$. Hence $e_1 = W(D_\phi M_0 - M_0)M_0^{-1} = W(D_\phi - I)$, which scales column $j$ of $W$ by $d_j - 1$, and $\|e_1\|_F \leq \|W\|_F \max_j (1 - d_j)$ when every $d_j \in (0, 1]$. For $\phi = \tanh$ and $x_j \sim \mathcal{N}(0, \sigma_j^2)$, $d_j = \E[\mathrm{sech}^2(x_j)]$. The expansion $\mathrm{sech}^2 x = 1 - x^2 + \tfrac{2}{3}x^4 - O(x^6)$ and $\E[x_j^4] = 3\sigma_j^4$ give $1 - d_j = \sigma_j^2 - 2\sigma_j^4 + O(\sigma_j^6)$, and $d_j \to 0$ as $\sigma_j \to \infty$, where the estimand $W D_\phi$ shrinks to zero. For Gaussian states with mean $\mu$, $\E[\phi(x_i) x_j] = d_i \Cov(x_i, x_j) + \E[\phi(x_i)]\mu_j$ and $M_0 = \Cov(x) + \mu\mu^\top$, so $M_{\phi x} = D_\phi M_0 + (\E[\phi(x)] - D_\phi\mu)\mu^\top$. The simulated states are not exactly Gaussian, since the CPG drive is not, so these expressions describe the mechanism and not the simulated error to the last digit.
+
+% ============================================================================
+\section{Stability}
+\label{sec:app_spectral}
+% ============================================================================
+
+\paragraph{Signed weights.}
+The four-neuron matrix
+\[
+W = \begin{pmatrix}
+ 0.121 & 0.893 & 0.737 & 0.209 \\
+ 0.316 & 0.263 & 1.087 & 0.729 \\
+ 0.745 & 0.054 & -0.137 & -0.283 \\
+ -0.361 & 0.326 & -1.237 & 0.029
+\end{pmatrix}
+\]
+has $\rho(W) = 0.951$ and $\|W\|_2 = 1.98$. The map $x \mapsto W\tanh(x)$ has the nonzero fixed point $x^* = (0.483, 0.269, 0.445, -0.609)$, refined with a root finder to residual $1.1 \times 10^{-16}$, and the Jacobian $W \diag(\mathrm{sech}^2 x^*)$ has spectral radius 0.956, so $x^*$ is a stable equilibrium besides the origin. One of 4{,}000 random signed matrices with $\rho(W) < 1$ had such a persistent orbit. A spectral radius below one with a 1-Lipschitz activation therefore does not give global attraction for signed weights. This example is a stability counterexample and has a nonzero diagonal, so it is not a circuit of the zero-diagonal model.
+
+\paragraph{Proposition~\ref{prop:contraction}.}
+For $W \geq 0$ and 1-Lipschitz $\phi$, $|[W\phi(x) - W\phi(y)]_i| \leq \sum_j W_{ij} |x_j - y_j|$ for every $i$. Multiplying by $u_i$ and summing gives $\sum_j (u^\top W)_j |x_j - y_j| \leq \rho \sum_j u_j |x_j - y_j|$. For irreducible $W$ the Perron--Frobenius theorem gives a left eigenvector $u > 0$ with $u^\top W = \rho(W) u^\top$. A contraction has at most one fixed point.
+
+\paragraph{The critical case.}
+At $\rho(W) = 1$ with irreducible $W \geq 0$ and $\phi = \tanh$, $V(x) = v^\top |x|$ with the left Perron vector $v > 0$ satisfies $V(W \tanh x) \leq v^\top W |\tanh x| = v^\top |\tanh x| < V(x)$ for $x \neq 0$, since $|\tanh s| < |s|$ for $s \neq 0$. $V$ is continuous and bounded below, so by LaSalle's invariance principle every trajectory converges to the origin. No contraction constant below one exists, because near the origin $W\tanh(x) \approx Wx$ and the Perron direction is preserved to first order. For a scalar state the same map gives $s_{t+1} \approx s_t - s_t^3/3$ and decay of order $t^{-1/2}$. This is intuition, not a proof for the matrix case, and in one simulated circuit $\sqrt{t}\,\|x_t\|_\infty$ settles near 1.9 by $t = 10^4$. The constant differs from the scalar value $\sqrt{3/2}$ because it depends on the Perron vectors and on the norm. With the identity activation a state along the Perron vector stays constant, so the saturation of $\tanh$ is what produces convergence.
+
+\paragraph{The generator.}
+The generator raises the edge density of a random directed graph until it is strongly connected, so $W$ is irreducible, draws non-negative weights on the edges, and rescales $W$ when its computed spectral radius exceeds one. The target is one minus machine epsilon in floating point, not a certified strict bound. A unique eigenvalue of largest modulus would require $W$ to be primitive, which irreducibility alone does not guarantee: a directed ring is irreducible and has every eigenvalue on the unit circle after scaling.
+
+% ============================================================================
+\section{The lag-covariance screen}
+\label{sec:app_granger_rule}
+% ============================================================================
+
+Under Eq.~\eqref{eq:dynamics} with Gaussian states and the identity of Appendix~\ref{sec:app_price},
+\[
+M_{1, ij} \;=\; \sum_k W_{ik}\, d_k\, M_{0, kj} \;+\; M_{bx, ij}
+\;=\; W_{ij}\, d_j\, M_{0, jj} \;+\; \sum_{k \neq j} W_{ik}\, d_k\, M_{0, kj} \;+\; M_{bx, ij}.
+\]
+A positive weight $W_{ij}$ therefore adds the positive term $W_{ij} d_j M_{0,jj}$ to $M_{1, ij}$, which motivates the screen: where the same-time moment exceeds the one-step moment, the weight is set to zero. The implication fails in general, because the other terms need not exceed $M_{0, ij}$. In the stable linear circuit
+\[
+W = \begin{pmatrix} 0 & 0.6186 & 0.0938 \\ 0.6175 & 0 & 0.2755 \\ 0.5387 & 0.2663 & 0 \end{pmatrix}, \qquad D = I, \qquad \rho(W) = 0.8,
+\]
+with entries rounded to four decimals and the values below computed from the unrounded matrix, the edge from neuron 2 to neuron 1 (zero-based) has $W_{12} = 0.2755$, direct term $W_{12}\Sigma_{0,22} = 0.493$ and other terms 0.305, so $\Sigma_{1,12} = 0.798$, below $\Sigma_{0,12} = 0.817$. The screen deletes this true edge, and the refined weight there is about $-1.3 \times 10^{-6}$, which counts as absent at the code's strict positive threshold. With signed weights a negative term can produce the same effect, and anticorrelated drive can produce errors in either direction.
+
+The screen differs from a Granger test \citep{granger1969investigating}, which asks whether the past of $x_j$ reduces the prediction error of $x_i$ beyond $x_i$'s own past and compares nested models with a test statistic. The screen compares two pooled moment entries and gives no error rate. It enters the refinement as a zero mask among the constraints. In E2 the full refinement, screen and ridge backsolve together, raises the median edge precision from 0.304 to 0.401 and lowers the median recall from 0.970 to 0.965, counting every positive off-diagonal entry as an edge. E2 does not compare the refinement with and without the mask, so it does not isolate the screen's effect.
+
+% ============================================================================
+\section{Central pattern generator and dynamics}
+\label{sec:app_cpg}
+% ============================================================================
+
+\paragraph{Construction.}
+The CPG is a fixed random function $f_{\mathrm{CPG}}$ built once per circuit and shared by all of its sessions. At step $t$ it circularly shifts the state vector by $t$ positions, normalizes it by its root mean square, and passes it through three bias-free layers of width 8, each followed by root-mean-square normalization and the absolute value, and a final linear layer with $\tanh$ output. It then adds row $t$ of a standardized trajectory of a chaotic rate network \citep{sussillo2009generating} with $\max(N, 100)$ units, 100 at the default size, connection density 0.1 and gain $g = 1.3$, simulated for 2{,}500 steps. The weights are Gaussian with variance one over the input width and are never trained. The output drives the CPG neurons, the first third of the circuit, so $b^{\mathrm{CPG}}_{t+1} = f_{\mathrm{CPG}}(x_t, t)$ depends on the state and on time. Each session starts its time counter at zero, so every session of a circuit receives the same chaotic sequence. Simulations start from a state drawn uniformly in $[-5, 5]^N$ and discard the first $T/3$ steps.
+
+\paragraph{Dynamics and error terms.}
+Figure~\ref{fig:dynamics} shows a representative circuit. Without stimulation the trajectory lies near a closed curve shaped by the CPG, and with stimulation it fills a larger region. CPG neurons have higher activity variance than the others. Over the ten E2 circuits, labeling the five highest-variance neurons as CPG neurons gives a median F1 of 0.8 (0.4 to 1.0) at gain 1 and 0.8 (0.8 to 1.0) at gain 0, against 0.5 for labeling every neuron. This detector is told the true number of CPG neurons, so it is a measure of how distinct the CPG neurons are and not a classifier.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/fig9_dynamics.pdf}
+\caption{\textbf{Dynamics of a representative circuit} ($N = 15$, $\phi = \tanh$, $\rho(W) \approx 1$, seed 42). \textbf{(A--B)} Activity projected on the first two principal components without stimulation (A) and at gain 1 (B), colored by time. \textbf{(C)} Power spectral density averaged across neurons. \textbf{(D)} Activity variance of each neuron, CPG neurons in orange. \textbf{(E)} Norms per neuron of the four components of the pooled estimate's error at 10 of 15 recorded: model mismatch $e_1$ (0.080), input correlation $e_2$ (0.081), the residual from pooling each pair over a different set of sessions (0.018), and the change made by the zero-diagonal and non-negativity priors (0.074), with the total error (0.087). The components add as matrices, so their norms do not add. Off the diagonal the four norms are 0.080, 0.044, 0.018 and 0.020. \textbf{(F)} True against refined weights over all 225 entries, $r = 0.94$. The median over the ten E2 circuits is 0.93 for the refined estimate and 0.90 for the pooled estimate.}
+\label{fig:dynamics}
+\end{figure}
+
+% ============================================================================
+\section{Reference estimators}
+\label{sec:app_baselines}
+% ============================================================================
+
+\emph{Chance} draws every entry, the diagonal included, independently and uniformly from $[0, 1]$. \emph{Adj} multiplies such a draw by the true adjacency matrix. \emph{Spec} rescales Adj, when its spectral radius exceeds the true one, down to the true spectral radius. Adj and Spec therefore know the true support, and Spec also a spectral-radius ceiling. \emph{VAR} fits, in each session $k$, the least-squares one-step model on the recorded neurons, $\hat A_k = \hat M^{(k)}_1[\mathcal{M}_k] \bigl(\hat M^{(k)}_0[\mathcal{M}_k]\bigr)^{\dagger}$, sets its diagonal to zero, and averages each entry over the sessions that recorded both neurons. \emph{GLM} does the same with ridge regression for each neuron, $\hat M^{(k)}_1[\mathcal{M}_k]\bigl(\hat M^{(k)}_0[\mathcal{M}_k] + (\alpha / (T-1)) I\bigr)^{-1}$ with $\alpha = 1$. VAR, GLM and Pooled all receive the zero-diagonal and non-negativity priors. Each per-session fit uses only the 10 neurons recorded in that session, so its coefficients describe the dynamics projected onto them and absorb the influence of the 5 unrecorded neurons. Pooling the moments first lets a single $N \times N$ solve account for every neuron. At the E2 defaults, VAR and GLM have errors 0.136 and 0.117, against 0.086 for Pooled.
+
+% ============================================================================
+\section{Full versions of Figures~\ref{fig:granger} and~\ref{fig:robustness}}
+\label{sec:app_granger_full}
+% ============================================================================
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/fig3_granger_refinement.pdf}
+\caption{\textbf{E2 in full} (companion to Figure~\ref{fig:granger}). \textbf{(A--D)} True $W$, the pooled estimate after the structural priors, the refined estimate and the refined estimate's absolute error, for the representative circuit. Panels A to C share a color scale capped at the largest true weight, and panel D a scale capped at 30\% of it, so larger errors saturate (panel E shows their values). \textbf{(E)} Absolute error of the refined estimate against true weight over the off-diagonal entries, with a least-squares line (slope 0.42, $r = 0.91$): the largest weights carry the largest errors. \textbf{(F--G)} Off-diagonal entries of the model-mismatch and input-correlation terms of Eq.~\eqref{eq:error}, with norms 0.080 and 0.044 per neuron. These are two of the four components of the error at 10 of 15 recorded (Figure~\ref{fig:dynamics}E). \textbf{(H)} Median error of each estimator. \textbf{(I--K)} Error, edge precision and edge recall over the 10 circuits for the pooled and refined estimates. Median precision rises from 0.304 to 0.401 and median recall falls from 0.970 to 0.965.}
+\label{fig:granger_full}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/fig7_oracle_comparison.pdf}
+\caption{\textbf{E6 in full} (companion to Figure~\ref{fig:robustness}B--C). \textbf{(A)} Median error of the oracle, the pooled estimate and the refined estimate against stimulation gain, with 95\% BCa intervals, on a logarithmic scale. At gain 0 the oracle's median is below $10^{-8}$ because all sessions record one trajectory. \textbf{(B)} Ratio of the oracle's median error to the refined estimate's median error, 0.45 to 0.18 with stimulation.}
+\label{fig:oracle_full}
+\end{figure}
+
+\FloatBarrier
+
+% ============================================================================
+\section{Reproduction}
+\label{sec:app_repro}
+% ============================================================================
+
+Every reported number comes from a saved result in the code repository and the script that produced it (Table~\ref{tab:repro}). The script \texttt{scripts/verify\_saved\_results.py} checks that the saved E1 to E9 results are complete, 52 configurations with 520 repetitions and 50 E9 repetitions, recomputes the E6 medians of Table~\ref{tab:oracle} and the E9 summary values, and lists every fit with a non-finite or diverged error. One command, \texttt{scripts/generate\_all\_figures.py}, regenerates every figure from the saved results, the saved coverage fractions and fixed-seed simulations of the representative circuit. \texttt{theory/plot\_coverage.py} recomputes the coverage fractions from the enumerated graphs.
+
+\begin{table}[ht]
+\centering
+\caption{Saved results and scripts behind the reported numbers. Paths are relative to the repository root, and saved results are under \texttt{experiments/results/}.}
+\label{tab:repro}
+\footnotesize
+\begin{tabular}{L{4.2cm}L{4.1cm}L{4.3cm}}
+\toprule
+Numbers & Saved result & Script \\
+\midrule
+E1 to E5, E7, E8 medians and intervals & \path{E1_baseline.json} to \path{E8_noise.json} & \path{experiments/run_experiments.py} \\
+E2 correlations, error split, CPG detector & \path{E2-evidence/} & \path{experiments/run_E2_evidence.py}, \path{run_E2_evidence_b.py} \\
+E6 oracle and estimators & \path{E6_oracle_crossover.json} & \path{experiments/run_experiments.py} (E6) \\
+Identical sessions at gain 0 & \path{E2-evidence/gain0_check.out.txt} & \path{experiments/gain0_check.py} \\
+E9 mislabeled cells & \path{E9_misregistration.json} & \path{experiments/run_misregistration.py} \\
+Stage times (Table~\ref{tab:complexity}) & \path{complexity.json} & \path{scripts/profile_complexity.py} \\
+Sessions needed, condition numbers, screen counterexample & \path{theory/methods_checks.out.txt} & \path{theory/methods_checks.py} \\
+Unrecorded pairs expected in each design & \path{theory/experiment_coverage_check.out.txt} & \path{theory/experiment_coverage_check.py} \\
+Propositions~\ref{prop:count} to~\ref{prop:exact}, $n \leq 8$ & \path{theory/coverage_exhaustive.out.txt} & \path{theory/coverage_exhaustive.py} \\
+Proposition~\ref{prop:exact}, $n = 9$ and 10 & \path{theory/exhaustive9_results/}, \path{exhaustive10_results/} & \path{theory/coverage_exhaustive9.py}, \path{coverage_exhaustive10.py} \\
+Lemma~\ref{lem:smallweight}, Theorems~\ref{thm:peel} and~\ref{thm:star}, random patterns & \path{theory/coverage_proof_check.out.txt} & \path{theory/coverage_proof_check.py} \\
+Count and cover checks, designed patterns, distant alternatives & \path{theory/coverage_check.out.txt} & \path{theory/coverage_check.py} \\
+Nine-neuron excess nullity & \path{theory/coverage_limit_example9.out.txt} & \path{theory/coverage_limit_example9.py} \\
+Table~\ref{tab:ident_cases}, cases A to F & \path{theory/identifiability_check.out.txt} & \path{theory/identifiability_check.py} \\
+Table~\ref{tab:ident_cases}, cases G and H & \path{theory/zero_diagonal_full_noise_check.out.txt} & \path{theory/zero_diagonal_full_noise_check.py} \\
+Four-neuron exact instance & \path{theory/global_identifiability_exact.out.txt} & \path{theory/global_identifiability_exact.py} \\
+Stability examples & \path{theory/stability_check.out.txt} & \path{theory/stability_check.py} \\
+Oracle exactness with every neuron recorded & \path{theory/oracle_timing_check.out.txt} & \path{theory/oracle_timing_check.py} \\
+Representative circuit (Figures~\ref{fig:dynamics} and~\ref{fig:granger_full}) & \path{scripts/generate_all_figures.out.txt} & \path{scripts/generate_all_figures.py} \\
+Lean statements (Table~\ref{tab:lean}) & \path{lean/} & \texttt{lake build} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Intervals.}
+The intervals of E1 to E9 are 95\% BCa bootstrap intervals for the median from 1{,}000 resamples, computed with SciPy's bootstrap and stored with the results. The bootstrap is called without an explicit resampling seed, so recomputing an interval can change its last digit with the library version and the code path. The stored endpoints are the reported numbers. The median errors themselves are deterministic given the seeds of the simulations.
+
+\end{document}

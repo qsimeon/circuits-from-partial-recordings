@@ -1,0 +1,25 @@
+[project]
+name = "circuits-from-partial-recordings"
+version = "2.0.0"
+description = "Which partial recordings identify a neural circuit? Theory computations, synthetic experiments and Lean proofs."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Quilee Simeon" }]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.15",
+    "pandas>=2.0",
+    "torch>=2.0",
+    "networkx>=3.0",
+    "sympy>=1.12",
+    "matplotlib>=3.7",
+    "scikit-learn>=1.2",
+    "joblib>=1.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false

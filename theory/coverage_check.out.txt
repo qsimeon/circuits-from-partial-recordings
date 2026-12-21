@@ -1,0 +1,115 @@
+prime modulus 268435399
+
+0. Regularity of the admissibility equations (needed by the cover bound): rank of dF / number of equations
+  no self-connections (paper model): N=2 3/3, N=3 6/6, N=4 10/10, N=5 15/15, N=6 21/21, N=7 28/28, N=8 36/36, N=9 45/45, N=10 55/55, N=12 78/78, N=15 120/120, N=18 171/171
+  self-connections free: N=2 1/1, N=3 3/3, N=4 6/6, N=5 10/10, N=6 15/15, N=7 21/21, N=8 28/28, N=9 36/36, N=10 45/45, N=12 66/66, N=15 105/105, N=18 153/153
+
+1. Every pattern of never-recorded pairs, up to relabeling, N = 2..7 (and one pair past the count)
+  no self-connections (paper model)
+    N=2: count allows 1 of 1 pairs missing; within the count 1 identified, 1 not; one past the count 0 identified, 0 not; deficiency equals the bound in 1/2 (below the proved bound: 0)
+      within the count, not identified: [(0, 1)], deficiency 2, bound 0
+    N=3: count allows 2 of 3 pairs missing; within the count 3 identified, 0 not; one past the count 0 identified, 1 not; deficiency equals the bound in 4/4 (below the proved bound: 0)
+    N=4: count allows 3 of 6 pairs missing; within the count 7 identified, 0 not; one past the count 0 identified, 2 not; deficiency equals the bound in 9/9 (below the proved bound: 0)
+    N=5: count allows 5 of 10 pairs missing; within the count 20 identified, 0 not; one past the count 0 identified, 6 not; deficiency equals the bound in 26/26 (below the proved bound: 0)
+    N=6: count allows 7 of 15 pairs missing; within the count 78 identified, 0 not; one past the count 0 identified, 24 not; deficiency equals the bound in 102/102 (below the proved bound: 0)
+    N=7: count allows 9 of 21 pairs missing; within the count 374 identified, 0 not; one past the count 0 identified, 148 not; deficiency equals the bound in 522/522 (below the proved bound: 0)
+  self-connections free
+    N=2: count allows 0 of 1 pairs missing; within the count 1 identified, 0 not; one past the count 0 identified, 1 not; deficiency equals the bound in 2/2 (below the proved bound: 0)
+    N=3: count allows 1 of 3 pairs missing; within the count 2 identified, 0 not; one past the count 0 identified, 1 not; deficiency equals the bound in 3/3 (below the proved bound: 0)
+    N=4: count allows 2 of 6 pairs missing; within the count 4 identified, 0 not; one past the count 0 identified, 3 not; deficiency equals the bound in 7/7 (below the proved bound: 0)
+    N=5: count allows 3 of 10 pairs missing; within the count 7 identified, 1 not; one past the count 0 identified, 6 not; deficiency equals the bound in 14/14 (below the proved bound: 0)
+      within the count, not identified: [(1, 3), (2, 3), (3, 4)], deficiency 1, bound 1
+    N=6: count allows 5 of 15 pairs missing; within the count 29 identified, 4 not; one past the count 0 identified, 21 not; deficiency equals the bound in 54/54 (below the proved bound: 0)
+      within the count, not identified: [(0, 5), (1, 5), (2, 5), (3, 5)], deficiency 2, bound 2
+      within the count, not identified: [(1, 3), (2, 3), (3, 4), (3, 5), (4, 5)], deficiency 2, bound 2
+      within the count, not identified: [(0, 5), (1, 5), (2, 5), (3, 5), (4, 5)], deficiency 5, bound 5
+      within the count, not identified: [(0, 1), (1, 2), (1, 4), (1, 5), (2, 3)], deficiency 2, bound 2
+    N=7: count allows 7 of 21 pairs missing; within the count 131 identified, 15 not; one past the count 0 identified, 97 not; deficiency equals the bound in 243/243 (below the proved bound: 0)
+      within the count, not identified: [(0, 5), (1, 5), (2, 5), (3, 5), (4, 5)], deficiency 3, bound 3
+      within the count, not identified: [(1, 2), (2, 3), (2, 4), (2, 5), (2, 6), (5, 6)], deficiency 3, bound 3
+      within the count, not identified: [(0, 6), (1, 6), (2, 6), (3, 6), (4, 6), (5, 6)], deficiency 6, bound 6
+      within the count, not identified: [(0, 1), (1, 2), (2, 3), (2, 4), (2, 5), (2, 6)], deficiency 3, bound 3
+      within the count, not identified: [(0, 2), (0, 5), (1, 2), (1, 5), (2, 4), (2, 5), (4, 5)], deficiency 1, bound 1
+      within the count, not identified: [(0, 2), (0, 3), (0, 4), (2, 3), (2, 4), (2, 5), (2, 6)], deficiency 3, bound 3
+      within the count, not identified: [(0, 1), (1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (2, 6)], deficiency 1, bound 1
+      within the count, not identified: [(1, 2), (2, 3), (2, 4), (2, 5), (2, 6), (3, 6), (4, 5)], deficiency 3, bound 3
+      within the count, not identified: [(0, 2), (0, 5), (1, 2), (1, 5), (2, 4), (3, 5), (4, 5)], deficiency 1, bound 1
+      within the count, not identified: [(0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 6), (3, 6)], deficiency 6, bound 6
+      within the count, not identified: [(0, 4), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (3, 4)], deficiency 3, bound 3
+      within the count, not identified: [(0, 5), (0, 6), (1, 5), (2, 5), (3, 6), (4, 6), (5, 6)], deficiency 1, bound 1
+      within the count, not identified: [(0, 1), (1, 2), (2, 3), (2, 4), (2, 5), (2, 6), (5, 6)], deficiency 3, bound 3
+      within the count, not identified: [(0, 3), (0, 4), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6)], deficiency 3, bound 3
+      within the count, not identified: [(0, 1), (1, 3), (1, 4), (2, 3), (2, 4), (2, 5), (2, 6)], deficiency 1, bound 1
+
+2. Uniform random patterns at the count limit (paper model)
+  N=8: limit 12 of 28 pairs (43%); identified at the limit 20/20 (bound predicts 0 for 20/20); one past 0/5
+  N=10: limit 18 of 45 pairs (40%); identified at the limit 20/20 (bound predicts 0 for 20/20); one past 0/5
+  N=12: limit 26 of 66 pairs (39%); identified at the limit 20/20 (bound predicts 0 for 20/20); one past 0/5
+  N=15: limit 40 of 105 pairs (38%); identified at the limit 20/20 (bound predicts 0 for 20/20); one past 0/5
+
+3. Groups of k neurons never recorded with each other, each recorded with c others
+  N=8: 26 designs (11 within the count); deficiency equals the bound in 26/26
+    k1c0 0, k2c0 7, k3c0 18, k4c0 30, k1c1 0, k2c1 1, k3c1 9, k4c1 18, k1c2 0, k2c2 0, k3c2 0, k4c2 6
+  N=12: 42 designs (11 within the count); deficiency equals the bound in 42/42
+    k1c0 0, k2c0 11, k3c0 24, k4c0 38, k1c1 0, k2c1 5, k3c1 15, k4c1 26, k1c2 0, k2c2 0, k3c2 6, k4c2 14
+  N=15: 54 designs (13 within the count); deficiency equals the bound in 54/54
+    k1c0 0, k2c0 14, k3c0 30, k4c0 47, k1c1 0, k2c1 8, k3c1 21, k4c1 35, k1c2 0, k2c2 2, k3c2 12, k4c2 23
+  N=18: 66 designs (14 within the count); deficiency equals the bound in 66/66
+    k1c0 0, k2c0 17, k3c0 36, k4c0 56, k1c1 0, k2c1 11, k3c1 27, k4c1 44, k1c2 0, k2c2 5, k3c2 18, k4c2 32
+
+4. Random patterns within the count, 100 of each kind
+  no self-connections (paper model)
+    N=8: biased: 6 not identified, bound exact 100/100; one set: 6 not identified, bound exact 100/100; two sets: 2 not identified, bound exact 100/100
+    N=9: biased: 7 not identified, bound exact 100/100; one set: 8 not identified, bound exact 100/100; two sets: 1 not identified, bound exact 100/100
+    N=10: biased: 2 not identified, bound exact 100/100; one set: 12 not identified, bound exact 100/100; two sets: 0 not identified, bound exact 100/100
+    N=12: biased: 9 not identified, bound exact 100/100; one set: 13 not identified, bound exact 100/100; two sets: 6 not identified, bound exact 100/100
+  self-connections free
+    N=8: biased: 40 not identified, bound exact 100/100; one set: 35 not identified, bound exact 100/100; two sets: 12 not identified, bound exact 100/100
+    N=9: biased: 41 not identified, bound exact 100/100; one set: 48 not identified, bound exact 100/100; two sets: 12 not identified, bound exact 100/100
+    N=10: biased: 40 not identified, bound exact 100/100; one set: 38 not identified, bound exact 100/100; two sets: 5 not identified, bound exact 100/100
+    N=12: biased: 59 not identified, bound exact 100/100; one set: 54 not identified, bound exact 100/100; two sets: 15 not identified, bound exact 100/100
+
+5. Designs at N = 15 (paper model, limit 40 pairs)
+  1 neuron(s) only ever recorded alone: 14 missing; deficiency 0 (bound 0)
+  2 neuron(s) only ever recorded alone: 27 missing; deficiency 14 (bound 14)
+  3 neuron(s) only ever recorded alone: 39 missing; deficiency 30 (bound 30)
+  8 neurons never recorded with each other: 28 missing; deficiency 0 (bound 0)
+  9 neurons never recorded with each other: 36 missing; deficiency 0 (bound 0)
+  10 neurons never recorded with each other: 45 missing; deficiency 15 (bound 15)
+  two sessions sharing 1 neuron(s), 7 and 7 recorded apart: 49 missing; deficiency 27 (bound 27)
+  two sessions sharing 2 neuron(s), 6 and 7 recorded apart: 42 missing; deficiency 6 (bound 6)
+  two sessions sharing 3 neuron(s), 6 and 6 recorded apart: 36 missing; deficiency 0 (bound 0)
+  two sessions sharing 4 neuron(s), 5 and 6 recorded apart: 30 missing; deficiency 0 (bound 0)
+  two sessions sharing 5 neuron(s), 5 and 5 recorded apart: 25 missing; deficiency 0 (bound 0)
+
+5b. Patterns within the count that are not identified
+  N=8: sessions {0,1}, {2..7}, {1,2}: 11 missing (limit 12; spare equations 3); deficiency 1 (bound 1)
+  N=8: neuron 0 alone; sessions {2..7}, {1,2}, {1,3}: 11 missing (limit 12; spare equations 3); deficiency 1 (bound 1)
+  N=10: sessions {3..9} and pairs 01, 03, 14, 25, 26, 27: 18 missing (limit 18; spare equations 1); deficiency 2 (bound 2)
+
+6. The paper's generator, N = 15: one new sparse support and uniform random pattern per trial; full rank modulo P with all off-diagonal weights unknown
+  10 missing pairs: full rank in 10 of 10 trials (edge density 0.16-0.31)
+  20 missing pairs: full rank in 8 of 10 trials (edge density 0.17-0.32)
+  30 missing pairs: full rank in 10 of 10 trials (edge density 0.14-0.34)
+  40 missing pairs: full rank in 0 of 10 trials (edge density 0.16-0.25)
+
+7. Global uniqueness
+  exact, N=3, pair (0,1) never recorded together: rho(W) 0.5605; complex solutions 1; equal to the truth True
+  N=3, neuron 0 only ever recorded alone (limit; as many equations as unknowns): 2 admissible, 1 differ from the truth (0 with W >= 0, sign flip among them True); 4 admissible, 3 differ from the truth (1 with W >= 0, sign flip among them True); 2 admissible, 1 differ from the truth (0 with W >= 0, sign flip among them True)
+  N=4, three pairs missing (limit): 1 admissible, 0 differ from the truth (0 with W >= 0); 1 admissible, 0 differ from the truth (0 with W >= 0); 1 admissible, 0 differ from the truth (0 with W >= 0)
+  N=5, five pairs missing (limit; as many equations as unknowns): 5 admissible, 4 differ from the truth (2 with W >= 0); 4 admissible, 3 differ from the truth (1 with W >= 0); 3 admissible, 2 differ from the truth (1 with W >= 0)
+
+8. Two non-negative circuits with the same pooled data (N=3, neuron 0 only ever recorded alone)
+  true W:
+ [[0.     0.4021 0.9085]
+ [0.1993 0.     0.8244]
+ [0.2936 0.1632 0.    ]] 
+  noise variances [1.1574 1.0623 0.6501]
+  other W:
+ [[0.     0.3574 0.9979]
+ [0.1858 0.     0.8321]
+ [0.3239 0.1375 0.    ]] 
+  noise variances [1.0565 1.0744 0.6189]
+  spectral radii 0.8000 and 0.8091; largest difference in any recorded entry, recomputed from each circuit at full precision: 3.3e-16
+  same-time covariance of the unrecorded pairs (0,1), (0,2): true 1.0315, 0.4107; other 1.0930, 0.3981
+  largest weight difference 0.0894
